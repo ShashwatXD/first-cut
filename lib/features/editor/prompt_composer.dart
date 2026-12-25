@@ -11,7 +11,6 @@ class PromptComposer extends StatelessWidget {
     required this.isWorking,
     required this.onSend,
     required this.onStop,
-    this.trailing,
   });
 
   final TextEditingController field;
@@ -20,7 +19,6 @@ class PromptComposer extends StatelessWidget {
 
   final VoidCallback? onSend;
   final VoidCallback onStop;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -47,10 +45,6 @@ class PromptComposer extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.small),
-                if (trailing case final trailing?) ...[
-                  trailing,
-                  const SizedBox(width: AppSpacing.small),
-                ],
                 if (isWorking)
                   SquareIconButton(
                     icon: AppIcons.stop,

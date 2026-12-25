@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
@@ -110,62 +108,4 @@ class _CardFan extends StatelessWidget {
 
   double _dropOf(int index) =>
       AppSizes.sceneCardDrop * (index - middle) * (index - middle);
-}
-
-class RecordingClock extends StatefulWidget {
-  const RecordingClock({super.key});
-
-  @override
-  State<RecordingClock> createState() => _RecordingClockState();
-}
-
-class _RecordingClockState extends State<RecordingClock> {
-  late final Timer _ticker;
-  Duration _elapsed = Duration.zero;
-
-  @override
-  void initState() {
-    super.initState();
-    const second = Duration(seconds: 1);
-    _ticker = Timer.periodic(second, (_) => setState(() => _elapsed += second));
-  }
-
-  @override
-  void dispose() {
-    _ticker.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final time = _elapsed.toString().split('.').first.padLeft(8, '0');
-    return ExcludeSemantics(
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.large),
-          child: Align(
-            alignment: Alignment.bottomRight,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedOpacity(
-                  duration: AppMotion.of(context, AppMotion.standard),
-                  opacity: _elapsed.inSeconds.isEven
-                      ? 1
-                      : AppMotion.waitingOpacity,
-                  child: CircleAvatar(
-                    radius: AppSizes.recordingDot / 2,
-                    backgroundColor: AppColors.limit,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.small),
-                Text('REC $time', style: AppTypography.time),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

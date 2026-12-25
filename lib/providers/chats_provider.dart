@@ -35,7 +35,6 @@ class ChatsController extends Notifier<List<Chat>> {
       videoPath: videoPath,
       prompts: [...?find(videoPath)?.prompts, prompt],
       parts: edit.timeline.parts,
-      resolution: edit.resolution,
     );
     _save(
       [

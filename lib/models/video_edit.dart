@@ -1,30 +1,20 @@
 import 'package:flutter/foundation.dart';
 
-import 'output_resolution.dart';
 import 'timeline.dart';
 
 @immutable
 class VideoEdit {
-  const VideoEdit({
-    required this.timeline,
-    this.resolution = OutputResolution.standard,
-  });
+  const VideoEdit({required this.timeline});
 
   final Timeline timeline;
-  final OutputResolution resolution;
 
-  VideoEdit copyWith({Timeline? timeline, OutputResolution? resolution}) =>
-      VideoEdit(
-        timeline: timeline ?? this.timeline,
-        resolution: resolution ?? this.resolution,
-      );
+  VideoEdit copyWith({Timeline? timeline}) =>
+      VideoEdit(timeline: timeline ?? this.timeline);
 
   @override
   bool operator ==(Object other) =>
-      other is VideoEdit &&
-      other.timeline == timeline &&
-      other.resolution == resolution;
+      other is VideoEdit && other.timeline == timeline;
 
   @override
-  int get hashCode => Object.hash(timeline, resolution);
+  int get hashCode => timeline.hashCode;
 }

@@ -16,11 +16,10 @@ flutter run --dart-define-from-file=dev_config.json
 3. Frames from the video fill the timeline one by one.
 4. Drag the edges to trim. The preview follows your finger.
 5. Or write what to keep or remove in the box under the timeline. Gemini looks at one frame per second and calls the same editing functions as your finger. It tells you what it kept and why, and suggests two next requests.
-6. Choose the output resolution next to the prompt, or ask for it in the prompt.
-7. Each prompt that changes the cut is saved as a chat. Open the newest one again from **Projects** in the side menu.
-8. Tap **Cut**, and the kept part plays in a loop. Gemini can then choose its best frame as a thumbnail. The thumbnail is not saved yet.
+6. Each prompt that changes the cut is saved as a chat. Open the newest one again from **Projects** in the side menu.
+7. Tap **Cut** to get a real video file, then share it or save it to the phone. Gemini can then choose its best frame as a thumbnail. The thumbnail is not saved yet.
 
-The cut is only a list of times and a resolution. The app does not save a new video file yet, so the resolution has no effect on a file so far.
+The edit is only a list of times, and the original video is never changed. **Cut** makes a new MP4 in the original size, with Media3 Transformer on Android and AVFoundation on iOS. On iOS, saving is in the share sheet. The save button on Android needs Android 10 or newer.
 
 ## Structure
 
@@ -30,7 +29,8 @@ lib/
     llm/        Gemini: LlmService sends, LlmRepo builds and reads
     backend/    BackendService for our own server, not used yet
   config/       AppConfig, values injected at build time
-  models/       the app's data. VideoEdit is the cut and the resolution, all exported from models.dart
+  models/       the app's data. VideoEdit is the cut, all exported from models.dart
+  export/       VideoExporter, the bridge to the Kotlin and Swift code
   tools/        the edits that Gemini can call
   design/       colours, spacing, sizes, motion, text styles, theme
   navigation/   routes and go_router setup
@@ -56,7 +56,7 @@ lib/
 
 ## AI limits
 
-- **Only three edits:** Gemini can call `keep_parts`, `remove_part` and `set_resolution`. They change a list of times or a setting, never the original video.
+- **Only two edits:** Gemini can call `keep_parts` and `remove_part`. They change a list of times, never the original video.
 - **All or nothing:** a wrong answer changes nothing. Gemini gets the reason and one more try.
 - **Tokens:** frames are sent in low resolution, each answer has a length limit, and one day can use `AI_TOKEN_LIMIT` tokens. Settings > Usage shows how many are left. This is the app's own limit, not the balance of the Gemini account.
 - **Small model:** improving a prompt and choosing a thumbnail use `GEMINI_SMALL_MODEL`, which is cheaper. A thumbnail looks at no more than 12 frames.

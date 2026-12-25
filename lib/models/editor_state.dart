@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
-import 'output_resolution.dart';
 import 'timeline.dart';
 import 'video_edit.dart';
 
@@ -22,7 +21,6 @@ class EditorState {
   final bool isFinished;
 
   Timeline get timeline => edit.timeline;
-  OutputResolution get resolution => edit.resolution;
 
   bool get canUndo => undoSteps.isNotEmpty && !isFinished;
   bool get canRedo => redoSteps.isNotEmpty && !isFinished;

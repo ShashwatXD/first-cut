@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
 import '../../providers/providers.dart';
@@ -7,7 +6,7 @@ import '../../widgets/widgets.dart';
 import 'improve_prompt_button.dart';
 import 'reference_icon.dart';
 
-class ComposerToolbar extends ConsumerWidget {
+class ComposerToolbar extends StatelessWidget {
   const ComposerToolbar({
     super.key,
     required this.reference,
@@ -28,37 +27,24 @@ class ComposerToolbar extends ConsumerWidget {
   final VoidCallback onSend;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final reference = this.reference;
     return Row(
       spacing: AppSpacing.small,
       children: [
         Expanded(
-          child: Row(
-            spacing: reference == null ? AppSpacing.medium : AppSpacing.tiny,
-            children: [
-              Flexible(
-                child: AnimatedSwitcher(
-                  duration: AppMotion.of(context, AppMotion.standard),
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [...previous, ?current],
+          child: AnimatedSwitcher(
+            duration: AppMotion.of(context, AppMotion.standard),
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.centerLeft,
+              children: [...previous, ?current],
+            ),
+            child: reference == null
+                ? _AddReference(onTap: onAddReference)
+                : _ReferenceChip(
+                    reference: reference,
+                    onRemove: onRemoveReference,
                   ),
-                  child: reference == null
-                      ? _AddReference(onTap: onAddReference)
-                      : _ReferenceChip(
-                          reference: reference,
-                          onRemove: onRemoveReference,
-                        ),
-                ),
-              ),
-              ResolutionButton(
-                resolution: ref.watch(outputResolutionProvider),
-                onChanged: ref.read(outputResolutionProvider.notifier).choose,
-                // Leaves more room for the name of the reference.
-                hasIcon: reference == null,
-              ),
-            ],
           ),
         ),
         ImprovePromptButton(field: field),

@@ -11,7 +11,6 @@ abstract final class AppSizes {
   static const double bubbleMaxShare = 0.8;
   static const double stepTile = 36;
   static const double stepIcon = 16;
-  static const double caret = 14;
   static const double pickTileWidth = 70;
   static const double pickTileHeight = 48;
   static const double pickTileOverhang = 16;
@@ -44,7 +43,6 @@ abstract final class AppSizes {
   static const double drawerRowHeight = 44;
   static const double drawerWidth = 300;
   static const double menuWidth = 240;
-  static const double smallMenuWidth = 220;
   static const double menuAvatar = 36;
 
   static const double drawerSwipeEdge = 40;
@@ -60,7 +58,6 @@ abstract final class AppSizes {
   static const double homeGlowRadius = 1.1;
   static const double answerLineWidth = 44;
   static const double answerLineHeight = 3;
-  static const double recordingDot = 8;
 
   static const double sceneHeight = 150;
   static const double sceneCardTop = 36;

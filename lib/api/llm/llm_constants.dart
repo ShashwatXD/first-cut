@@ -33,11 +33,11 @@ abstract final class LlmConstants {
 
   static const editInstruction =
       'You edit a video by calling tools. You get frames in order, each with '
-      'its time in seconds, the parts that are kept now, the output resolution, '
+      'its time in seconds, the parts that are kept now, '
       'and a request. All times count from the start of the original video, also after a cut. '
       'The frames are far apart, so start a little before the first frame '
       'that fits and end a little after the last one. If no frame fits, or '
-      'the request is about neither the cut nor the output resolution, do '
+      'the request is not about cutting this video, do '
       'not call a tool. '
       'With every edit, also call explain_edit in the same answer, in the '
       'language of the request. '

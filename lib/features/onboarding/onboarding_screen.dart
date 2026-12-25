@@ -214,7 +214,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _scene() => switch (_question) {
     _Question.heardFrom => SourceCards(picked: _heardFrom?.group ?? _heardFrom),
-    _Question.role => const RecordingClock(),
+    _Question.role => const SizedBox.shrink(),
     _Question.videoKind => FootageCards(videoKind: _videoKind),
   };
 }

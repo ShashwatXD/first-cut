@@ -15,6 +15,7 @@ import '../../providers/providers.dart';
 import '../../storage/preference_utils.dart';
 import '../../widgets/widgets.dart';
 import 'answer_card.dart';
+import 'export_card.dart';
 import 'prompt_composer.dart';
 import 'prompt_error_card.dart';
 import 'prompt_errors.dart';
@@ -156,6 +157,20 @@ class _EditorViewState extends ConsumerState<_Editor> {
     unawaited(_suggestion.suggest(text));
   }
 
+  void _finishCut(Timeline timeline) {
+    ref.read(editorControllerProvider(widget.videoPath).notifier).finish();
+    _export(timeline);
+  }
+
+  void _export(Timeline timeline) =>
+      ref.read(exportProvider(widget.videoPath).notifier).start(timeline);
+
+  void _stopExport() {
+    HapticFeedback.selectionClick();
+    ref.read(exportProvider(widget.videoPath).notifier).cancel();
+    ref.read(editorControllerProvider(widget.videoPath).notifier).reopen();
+  }
+
   void _retryPrompt() {
     if (_promptField.text.trim().isEmpty) {
       _promptField.text = _lastPrompt ?? '';
@@ -224,6 +239,7 @@ class _EditorViewState extends ConsumerState<_Editor> {
     ref.listen(suggestionProvider, _onStatus);
     final status = ref.watch(suggestionProvider);
     final isWorking = status.isWorking;
+    final exportStatus = ref.watch(exportProvider(videoPath));
     final sentPrompt = _sentPrompt;
     final answer = status.answer;
     // A change by hand or an undo makes the answer out of date.
@@ -287,6 +303,14 @@ class _EditorViewState extends ConsumerState<_Editor> {
                   ? _CutResult(
                       videoPath: videoPath,
                       trim: state.timeline,
+                      export: ExportCard(
+                        status: exportStatus,
+                        length: _seconds(state.timeline.length),
+                        onRetry: () => _export(state.timeline),
+                        onStop: _stopExport,
+                        onOpenSettings: _openSettings,
+                      ),
+                      isExporting: exportStatus is ExportRunning,
                       onOpenSettings: _openSettings,
                     )
                   : _CutAction(
@@ -301,20 +325,6 @@ class _EditorViewState extends ConsumerState<_Editor> {
                         isWorking: isWorking,
                         onSend: _sendPrompt,
                         onStop: _stopPrompt,
-                        trailing: state == null || widget.isKeyboardOpen
-                            ? null
-                            : ResolutionButton(
-                                resolution: state.resolution,
-                                onChanged: isWorking
-                                    ? null
-                                    : ref
-                                          .read(
-                                            editorControllerProvider(
-                                              videoPath,
-                                            ).notifier,
-                                          )
-                                          .setResolution,
-                              ),
                       ),
                       answer: isAnswerShown
                           ? AnswerCard(
@@ -329,7 +339,7 @@ class _EditorViewState extends ConsumerState<_Editor> {
                       isCompact: widget.isKeyboardOpen,
                       onCut: state == null || isWorking
                           ? null
-                          : controller.finish,
+                          : () => _finishCut(state.timeline),
                     ),
             ),
           ],
@@ -574,40 +584,41 @@ class _CutResult extends StatelessWidget {
   const _CutResult({
     required this.videoPath,
     required this.trim,
+    required this.export,
+    required this.isExporting,
     required this.onOpenSettings,
   });
 
   final String videoPath;
   final Timeline trim;
+  final Widget export;
+  final bool isExporting;
   final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     return Column(
       children: [
         Text(
           'That is your first cut.',
-          style: textTheme.headlineLarge,
+          style: Theme.of(context).textTheme.headlineLarge,
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.small),
-        Text(
-          'You kept ${_seconds(trim.length)} of '
-          '${_seconds(trim.videoLength)}.',
-          style: textTheme.bodyLarge,
-        ),
-        const SizedBox(height: AppSpacing.medium),
-        ThumbnailMaker(
-          videoPath: videoPath,
-          timeline: trim,
-          onOpenSettings: onOpenSettings,
-        ),
-        const SizedBox(height: AppSpacing.medium),
-        AppButton.wide(
-          label: 'Pick another video',
-          onTap: () => context.go(AppRoutes.welcome),
-        ),
+        export,
+        if (!isExporting) ...[
+          const SizedBox(height: AppSpacing.small),
+          ThumbnailMaker(
+            videoPath: videoPath,
+            timeline: trim,
+            onOpenSettings: onOpenSettings,
+          ),
+          const SizedBox(height: AppSpacing.small),
+          AppButton(
+            label: 'Pick another video',
+            onTap: () => context.go(AppRoutes.welcome),
+          ),
+        ],
       ],
     );
   }
@@ -647,5 +658,5 @@ String _describeCut(VideoEdit edit) {
   final kept = parts.length == 1
       ? 'Kept ${clockTime(timeline.start)} to ${clockTime(timeline.end)}'
       : 'Kept ${parts.length} parts, ${clockTime(timeline.length)} in total';
-  return '$kept in ${edit.resolution.label}';
+  return kept;
 }

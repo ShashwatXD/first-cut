@@ -11,7 +11,6 @@ import '../storage/preference_utils.dart';
 import 'app_lifecycle_provider.dart';
 import 'chats_provider.dart';
 import 'editor_constants.dart';
-import 'output_resolution_provider.dart';
 
 final editorControllerProvider = AsyncNotifierProvider.autoDispose
     .family<EditorController, EditorState, String>(
@@ -68,7 +67,6 @@ class EditorController extends AsyncNotifier<EditorState> {
     final chat = ref.read(chatsProvider.notifier).find(videoPath);
     return VideoEdit(
       timeline: chat == null ? full : full.keepParts(chat.parts),
-      resolution: chat?.resolution ?? ref.read(outputResolutionProvider),
     );
   }
 
@@ -105,11 +103,8 @@ class EditorController extends AsyncNotifier<EditorState> {
     if (_isDragging || current.isFinished) return;
     _showStep(edit);
     _addUndoStep(current.edit);
-    if (edit.timeline != current.timeline) _playWhenVisible(current.video);
+    _playWhenVisible(current.video);
   }
-
-  void setResolution(OutputResolution resolution) =>
-      apply(state.requireValue.edit.copyWith(resolution: resolution));
 
   void undo() {
     final current = state.requireValue;
@@ -152,6 +147,9 @@ class EditorController extends AsyncNotifier<EditorState> {
     state = AsyncData(state.requireValue.copyWith(isFinished: true));
   }
 
+  void reopen() =>
+      state = AsyncData(state.requireValue.copyWith(isFinished: false));
+
   void _addUndoStep(VideoEdit before) {
     final current = state.requireValue;
     if (before == current.edit) return;
@@ -168,14 +166,11 @@ class EditorController extends AsyncNotifier<EditorState> {
       .read(chatsProvider.notifier)
       .updateEdit(videoPath, state.requireValue.edit);
 
-  void _showStep(VideoEdit edit) {
-    final isCutChanged = edit.timeline != state.requireValue.timeline;
-    _show(edit, previewAt: isCutChanged ? edit.timeline.start : null);
-  }
+  void _showStep(VideoEdit edit) => _show(edit, previewAt: edit.timeline.start);
 
-  void _show(VideoEdit edit, {required Duration? previewAt}) {
+  void _show(VideoEdit edit, {required Duration previewAt}) {
     state = AsyncData(state.requireValue.copyWith(edit: edit));
-    if (previewAt != null) unawaited(_seekTo(previewAt));
+    unawaited(_seekTo(previewAt));
   }
 
   void _onLifecycleChange(AppLifecycleState? previous, AppLifecycleState next) {

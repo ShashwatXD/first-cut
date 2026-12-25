@@ -28,7 +28,6 @@ class EditRequest {
       ],
       for (final part in edit.timeline.parts)
         _text('Kept now: ${_seconds(part.start)} to ${_seconds(part.end)}'),
-      _text('Output resolution now: ${edit.resolution.label}'),
       _text('Request: $prompt'),
     ],
   };

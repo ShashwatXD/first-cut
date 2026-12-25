@@ -9,7 +9,6 @@ abstract final class AppIcons {
   static const back = IconData(0xe058, fontFamily: _family);
   static const billing = IconData(0xe1d2, fontFamily: _family);
   static const brush = IconData(0xe6f0, fontFamily: _family);
-  static const caretDown = IconData(0xe136, fontFamily: _family);
   static const chat = IconData(0xe168, fontFamily: _family);
   static const check = IconData(0xe182, fontFamily: _family);
   static const checkCircle = IconData(0xe184, fontFamily: _family);
@@ -17,7 +16,6 @@ abstract final class AppIcons {
   static const code = IconData(0xe1bc, fontFamily: _family);
   static const connectors = IconData(0xeb5a, fontFamily: _family);
   static const film = IconData(0xe8c2, fontFamily: _family);
-  static const frameInFrame = IconData(0xe64c, fontFamily: _family);
   static const graduate = IconData(0xe62c, fontFamily: _family);
   static const grid = IconData(0xe464, fontFamily: _family);
   static const help = IconData(0xe3e8, fontFamily: _family);

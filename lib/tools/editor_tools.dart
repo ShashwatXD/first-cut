@@ -27,18 +27,4 @@ final List<EditorTool> editorTools = [
       timeline: edit.timeline.removePart(TimeRange.fromJson(arguments)),
     ),
   ),
-  EditorTool(
-    name: EditorToolConstants.setResolution,
-    description: EditorToolConstants.setResolutionDescription,
-    parameters: EditorToolConstants.resolutionSchema,
-    run: (edit, arguments) {
-      final resolution = OutputResolution.fromLabel(
-        arguments[EditorToolConstants.resolution],
-      );
-      if (resolution == null) {
-        throw const InvalidEditException('That resolution is not available.');
-      }
-      return edit.copyWith(resolution: resolution);
-    },
-  ),
 ];

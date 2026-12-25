@@ -116,7 +116,6 @@ void main() {
                   )
                   .withStart(const Duration(seconds: 1))
                   .withEnd(const Duration(seconds: 9)),
-          resolution: OutputResolution.ultraHd,
         ),
         frames: [
           TimedFrame(
@@ -167,7 +166,6 @@ void main() {
     expect(body['store'], isFalse);
     expect(body['model'], 'test-model');
     expect(body['tools'], hasLength(1));
-    expect(sentRequests.single.body, contains('Output resolution now: 4K'));
     expect(body['generation_config']['max_output_tokens'], 2048);
     expect(sentRequests.single.body, contains('"resolution":"low"'));
     expect(sentRequests.single.body, contains('Kept now: 1.00s to 9.00s'));

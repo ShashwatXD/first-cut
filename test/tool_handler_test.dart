@@ -15,12 +15,6 @@ void main() {
     arguments: {'start_seconds': start, 'end_seconds': end},
   );
 
-  ToolCall setResolution(String resolution) => ToolCall(
-    id: 'call-1',
-    name: 'set_resolution',
-    arguments: {'resolution': resolution},
-  );
-
   test('a tool gives the same result as the function it calls', () {
     final edited = handler.run(full, [
       const ToolCall(
@@ -52,12 +46,6 @@ void main() {
     ]);
   });
 
-  test('sets the resolution and keeps the cut', () {
-    final edited = handler.run(full, [removePart(0, 2), setResolution('4K')]);
-    expect(edited.resolution, OutputResolution.ultraHd);
-    expect(edited.timeline.start, second * 2);
-  });
-
   test('stops an answer that asks for too much', () {
     final manyParts = ToolCall(
       id: 'call-1',
@@ -80,7 +68,6 @@ void main() {
       const ToolCall(id: 'call-1', name: 'add_music', arguments: {}),
       const ToolCall(id: 'call-1', name: 'keep_parts', arguments: {}),
       removePart(0, 10),
-      setResolution('8K'),
     ];
     for (final call in badCalls) {
       expect(

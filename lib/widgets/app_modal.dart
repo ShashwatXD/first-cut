@@ -38,8 +38,6 @@ Future<T?> showAppPopover<T>(
   BuildContext context, {
   required LayerLink link,
   required WidgetBuilder builder,
-  double width = AppSizes.menuWidth,
-  bool isRightAligned = false,
 }) {
   return showGeneralDialog<T>(
     context: context,
@@ -51,13 +49,10 @@ Future<T?> showAppPopover<T>(
       alignment: Alignment.topLeft,
       child: CompositedTransformFollower(
         link: link,
-        targetAnchor: isRightAligned ? Alignment.topRight : Alignment.topLeft,
-        followerAnchor: isRightAligned
-            ? Alignment.bottomRight
-            : Alignment.bottomLeft,
+        followerAnchor: Alignment.bottomLeft,
         offset: const Offset(0, -AppSpacing.small),
         child: Container(
-          width: width,
+          width: AppSizes.menuWidth,
           decoration: BoxDecoration(
             color: AppColors.cardTop,
             border: Border.all(color: AppColors.cardOutline),

@@ -73,16 +73,54 @@ class _FakeSuggestion extends TrimSuggestionController {
   void show(PromptStatus status) => state = status;
 }
 
+class _FakeExporter extends VideoExporter {
+  final Completer<ExportedVideo> answer = Completer();
+  int cancelCount = 0;
+  int saveCount = 0;
+  int shareCount = 0;
+
+  void finish() => answer.complete(
+    const ExportedVideo(
+      path: '/cut.mp4',
+      width: 1080,
+      height: 1920,
+      bytes: 18000000,
+      canSaveToGallery: true,
+    ),
+  );
+
+  @override
+  Future<ExportedVideo> export(
+    String videoPath,
+    Timeline timeline, {
+    required void Function(double progress) onProgress,
+  }) {
+    onProgress(0.42);
+    return answer.future;
+  }
+
+  @override
+  Future<void> cancel() async => cancelCount++;
+
+  @override
+  Future<void> saveToGallery(ExportedVideo video) async => saveCount++;
+
+  @override
+  Future<void> share(ExportedVideo video, {Rect? origin}) async => shareCount++;
+}
+
 Future<void> _pumpEditor(
   WidgetTester tester, {
   int? frameCount,
   Completer<void>? answer,
+  VideoExporter? exporter,
   String prompt = '',
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         editorControllerProvider(_videoPath).overrideWith(_FakeEditor.new),
+        videoExporterProvider.overrideWithValue(exporter ?? _FakeExporter()),
         trimSuggestionProvider(
           _videoPath,
         ).overrideWith(() => _FakeSuggestion(answer ?? Completer())),
@@ -135,13 +173,54 @@ void main() {
     expect(_limitLine(), findsNothing);
   });
 
-  testWidgets('cutting plays to the end and shows the result', (tester) async {
-    await _pumpEditor(tester);
+  Future<void> cutVideo(WidgetTester tester) async {
+    await tester.tap(find.text('Cut'));
+    await tester.pump();
+    await tester.pump(AppMotion.cut);
+    await tester.pump(AppMotion.cut);
+  }
+
+  testWidgets('cutting makes a video that can be saved and shared', (
+    tester,
+  ) async {
+    final exporter = _FakeExporter();
+    await _pumpEditor(tester, exporter: exporter);
+    await cutVideo(tester);
+    expect(find.text('That is your first cut.'), findsOneWidget);
+    expect(find.text('Making your video 42%'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+
+    exporter.finish();
+    await tester.pumpAndSettle();
+    expect(find.text('10.0s · 1080 × 1920 · 18.0 MB'), findsOneWidget);
+    await tester.tap(find.text('Save to phone'));
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    expect(exporter.saveCount, 1);
+    expect(exporter.shareCount, 1);
+  });
+
+  testWidgets('stopping the export goes back to the edit', (tester) async {
+    final exporter = _FakeExporter();
+    await _pumpEditor(tester, exporter: exporter);
+    await cutVideo(tester);
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(exporter.cancelCount, 1);
+    expect(find.text('Cut'), findsOneWidget);
+  });
+
+  testWidgets('the finished cut fits a small phone', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    final exporter = _FakeExporter()..finish();
+    await _pumpEditor(tester, exporter: exporter);
     await tester.tap(find.text('Cut'));
     await tester.pumpAndSettle();
-    expect(find.text('That is your first cut.'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
     expect(tester.takeException(), isNull);
+    expect(find.text('Share').hitTestable(), findsOneWidget);
+    expect(find.text('Pick another video').hitTestable(), findsOneWidget);
   });
 
   Future<void> sendPrompt(WidgetTester tester) async {
@@ -179,16 +258,6 @@ void main() {
       const PromptStatus(phase: PromptPhase.fixing, totalFrames: 12),
       'That cut did not fit, trying again',
     );
-  });
-
-  testWidgets('the resolution can be changed', (tester) async {
-    await _pumpEditor(tester);
-    await tester.tap(find.text('1080p'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('4K'));
-    await tester.pumpAndSettle();
-    expect(find.text('4K'), findsOneWidget);
-    expect(find.text('1080p'), findsNothing);
   });
 
   testWidgets('offers a retry only when it can help', (tester) async {
@@ -293,7 +362,7 @@ void main() {
     await tester.pump();
     await tester.pump(AppMotion.resultHold);
     await tester.pumpAndSettle();
-    expect(find.text('Kept 0:00 to 0:10 in 1080p'), findsOneWidget);
+    expect(find.text('Kept 0:00 to 0:10'), findsOneWidget);
     expect(find.text('The jump is in the middle.'), findsOneWidget);
 
     await tester.tap(find.text('Keep only the landing'));

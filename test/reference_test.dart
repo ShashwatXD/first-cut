@@ -70,49 +70,6 @@ void main() {
     expect(find.text('Add reference'), findsOneWidget);
   });
 
-  testWidgets('every resolution can be reached on a small phone', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(320, 568);
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: WelcomeScreen())),
-    );
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('1080p'));
-    await tester.tap(find.text('1080p'));
-    await tester.pumpAndSettle();
-    for (final resolution in OutputResolution.values) {
-      expect(
-        find.text(resolution.label).last.hitTestable(),
-        findsOneWidget,
-        reason: resolution.label,
-      );
-    }
-    await tester.tap(find.text('Cheapest'));
-    await tester.pumpAndSettle();
-    expect(find.text('360p'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the output resolution is saved', (tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: WelcomeScreen())),
-    );
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('1080p'));
-    await tester.tap(find.text('1080p'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('720p'));
-    await tester.pumpAndSettle();
-    expect(find.text('720p'), findsOneWidget);
-    expect(
-      PreferenceUtils.get<String>(PreferenceKeys.outputResolution),
-      '720p',
-    );
-  });
-
   testWidgets('a file works on a small phone with the keyboard open', (
     tester,
   ) async {

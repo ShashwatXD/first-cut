@@ -43,7 +43,9 @@ Add a line here only after the owner approves it.
 | 2026-12-25 | `Timeline.keepParts` in `lib/models` is the one function behind every edit. The UI and the AI tools both use it, and `EditorController.apply` shows the result | One source of truth, one undo history |
 | 2026-12-25 | Gemini edits only through the tools in `lib/tools`. A tool calls a `Timeline` function and holds no editing rules | A new edit needs one function and one tool |
 | 2026-12-25 | Gemini gets one frame per second, at most 60, and a text request | Cheaper than sending the video, and short moments are not missed |
-| 2026-12-25 | `VideoEdit` is the cut and the output resolution together. The UI, the AI tools and undo all work on it | One source of truth |
+| 2026-12-25 | `VideoEdit` holds the cut. The UI, the AI tools and undo all work on it | One source of truth |
+| 2026-12-25 | Cut makes a real MP4 in the original size, through our own platform channel in `lib/export`. Android uses Media3 Transformer, iOS uses AVFoundation | Owner's choice |
+| 2026-12-25 | `share_plus` opens the share sheet. Android also has its own save button, because its share sheet does not always offer to save | Owner's choice |
 | 2026-12-25 | The AI has limits: `AI_TOKEN_LIMIT` tokens per day, a length limit for each answer, and a limit on tool calls and parts | One request cannot use up the user's credits |
 | 2026-12-25 | The AI can be stopped, and any AI error leaves the edit unchanged | Owner's choice |
 | 2026-12-25 | Each video has one chat, saved on the phone with its prompts and its cut. Projects in the side menu shows the newest one | Owner's choice, one is enough for now |

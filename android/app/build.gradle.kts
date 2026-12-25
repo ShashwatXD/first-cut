@@ -42,3 +42,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Must be the Media3 version that video_player uses.
+    implementation("androidx.media3:media3-transformer:1.9.2")
+}

@@ -1,4 +1,3 @@
-import '../models/output_resolution.dart';
 import '../models/time_range_constants.dart';
 
 abstract final class EditorToolConstants {
@@ -14,11 +13,6 @@ abstract final class EditorToolConstants {
   static const removePartDescription =
       'Removes one part of the video and closes the gap. Call it once for '
       'each part to remove.';
-
-  static const setResolution = 'set_resolution';
-  static const setResolutionDescription =
-      'Sets the resolution of the output video. It does not change the cut. '
-      'Call it only when the request asks for a resolution or a quality.';
 
   static const explainEdit = 'explain_edit';
   static const explainEditDescription =
@@ -51,7 +45,6 @@ abstract final class EditorToolConstants {
   };
 
   static const parts = 'parts';
-  static const resolution = 'resolution';
 
   static const timeRangeSchema = {
     'type': 'object',
@@ -63,16 +56,6 @@ abstract final class EditorToolConstants {
       TimeRangeConstants.startSeconds,
       TimeRangeConstants.endSeconds,
     ],
-  };
-  static final resolutionSchema = {
-    'type': 'object',
-    'properties': {
-      resolution: {
-        'type': 'string',
-        'enum': [for (final value in OutputResolution.values) value.label],
-      },
-    },
-    'required': [resolution],
   };
   static const timeRangesSchema = {
     'type': 'object',

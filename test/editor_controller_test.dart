@@ -61,14 +61,12 @@ void main() {
     expect(chats().find(_videoPath), isNull);
 
     chats().addPrompt(_videoPath, 'keep the end', state().edit);
-    editor.setResolution(OutputResolution.ultraHd);
-    editor.undo();
-    editor.redo();
+    final shorter = cut.withEnd(_second * 8);
+    editor.apply(VideoEdit(timeline: shorter));
     container.invalidate(chatsProvider);
     final saved = chats().find(_videoPath)!;
     expect(saved.title, 'keep the end');
-    expect(saved.parts, cut.parts);
-    expect(saved.resolution, OutputResolution.ultraHd);
+    expect(saved.parts, shorter.parts);
   });
 
   test('a whole drag is one undo step', () async {
@@ -98,20 +96,6 @@ void main() {
       ..undo()
       ..apply(VideoEdit(timeline: full.withEnd(_second * 5)));
     expect(state().canRedo, isFalse);
-  });
-
-  test('the resolution is one undo step and keeps the cut', () {
-    final cut = state().timeline.withStart(_second * 2);
-    editor
-      ..apply(VideoEdit(timeline: cut))
-      ..setResolution(OutputResolution.ultraHd)
-      ..setResolution(OutputResolution.ultraHd);
-    expect(state().resolution, OutputResolution.ultraHd);
-    expect(state().timeline, cut);
-
-    editor.undo();
-    expect(state().resolution, OutputResolution.standard);
-    expect(state().timeline, cut);
   });
 
   test('the AI gets one frame for each second, up to the limit', () {
