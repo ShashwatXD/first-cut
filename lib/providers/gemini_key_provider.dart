@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../storage/secure_storage_utils.dart';
 
-/// The user's Gemini API key, or null if none is saved.
 final geminiKeyProvider = AsyncNotifierProvider<GeminiKeyController, String?>(
   GeminiKeyController.new,
 );

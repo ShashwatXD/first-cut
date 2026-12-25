@@ -7,7 +7,6 @@ abstract final class AppSizes {
   static const double smallIcon = 18;
   static const double workingLineHeight = 1;
 
-  /// The share of the working line that is lit.
   static const double workingLineShare = 0.33;
   static const double bubbleMaxShare = 0.8;
   static const double stepTile = 36;
@@ -20,13 +19,11 @@ abstract final class AppSizes {
   static const double modalFrame = 4;
   static const double referenceIcon = 22;
 
-  /// The share of a sign that the next one leaves visible.
   static const double referenceOverlap = 0.75;
   static const double chipHeight = 40;
   static const double loader = 16;
   static const double loaderStroke = 2;
 
-  /// The share of the ring that is lit.
   static const double loaderLightShare = 0.7;
   static const double edgeFade = 28;
   static const double dash = 4;
@@ -34,6 +31,17 @@ abstract final class AppSizes {
   static const double panelRadius = 24;
   static const double smallButtonHeight = 40;
   static const double avatar = 56;
+  static const double avatarLetterShare = 0.57;
+
+  static const double squareAvatarRoundness = 0.28;
+  static const double drawerAvatar = 24;
+  static const double drawerIcon = 20;
+  static const double drawerRowHeight = 44;
+  static const double drawerWidth = 300;
+  static const double menuWidth = 240;
+  static const double menuAvatar = 36;
+
+  static const double drawerSwipeEdge = 40;
   static const double choiceHeight = 44;
   static const double usageChartHeight = 140;
   static const double switchWidth = 50;
@@ -47,11 +55,14 @@ abstract final class AppSizes {
   static const double answerLineHeight = 3;
   static const double recordingDot = 8;
 
-  /// The cards at the bottom of the onboarding.
   static const double sceneHeight = 150;
   static const double sceneCardTop = 36;
-  static const double sceneCardTurns = 0.015;
-  static const double sourceCardWidth = 92;
+  static const double sceneCardTurns = 0.012;
+  static const double sceneCardGap = 14;
+  static const double sceneCardDrop = 8;
+  static const double sceneBubble = 22;
+  static const double scenePhoto = 48;
+  static const double sourceCardWidth = 140;
   static const double footageCardWidth = 150;
   static const double timelineHeight = 64;
   static const double trimHandleWidth = 14;

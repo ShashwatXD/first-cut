@@ -3,9 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/providers.dart';
-import '../app_feedback.dart';
-import '../app_modal.dart';
-import '../small_button.dart';
+import '../../widgets/widgets.dart';
 import 'settings_constants.dart';
 import 'settings_widgets.dart';
 
@@ -25,11 +23,11 @@ class AccountSection extends ConsumerWidget {
         title: SettingsConstants.clearDataQuestion,
         detail: SettingsConstants.clearDataWarning,
         actions: [
-          SmallButton(
+          AppButton(
             label: SettingsConstants.cancel,
             onTap: () => Navigator.pop(context, false),
           ),
-          SmallButton(
+          AppButton(
             label: SettingsConstants.clearData,
             isDangerous: true,
             onTap: () => Navigator.pop(context, true),
@@ -57,11 +55,11 @@ class AccountSection extends ConsumerWidget {
             heading: 'Your answers',
             children: [
               if (user.role case final role?)
-                SettingsRow(title: role.label, detail: 'What describes you'),
+                AppRow(title: role.label, detail: 'What describes you'),
               if (user.videoKind case final videoKind?)
-                SettingsRow(title: videoKind.label, detail: 'What you make'),
+                AppRow(title: videoKind.label, detail: 'What you make'),
               if (user.heardFrom case final heardFrom?)
-                SettingsRow(
+                AppRow(
                   title: heardFrom.label,
                   detail: 'How you heard about us',
                 ),
@@ -70,10 +68,10 @@ class AccountSection extends ConsumerWidget {
           SettingsGroup(
             heading: 'Session',
             children: [
-              SettingsRow(
+              AppRow(
                 title: 'Logged in as ${user.name}',
                 detail: 'Your Gemini key stays when you log out',
-                trailing: SmallButton(
+                trailing: AppButton(
                   label: 'Log out',
                   onTap: () => _logOut(ref),
                 ),
@@ -84,10 +82,10 @@ class AccountSection extends ConsumerWidget {
         SettingsGroup(
           heading: 'Data',
           children: [
-            SettingsRow(
+            AppRow(
               title: 'Start fresh',
               detail: 'Removes your login, answers and key',
-              trailing: SmallButton(
+              trailing: AppButton(
                 label: SettingsConstants.clearData,
                 isDangerous: true,
                 onTap: () => _clearData(context, ref),

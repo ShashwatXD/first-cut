@@ -48,7 +48,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.settings,
-        // Rises over the page and closes with a cross.
         pageBuilder: (context, state) => MaterialPage(
           key: state.pageKey,
           fullscreenDialog: true,
@@ -62,7 +61,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-/// Login and onboarding come first, and cannot be opened again after them.
 String? _redirectFor(AppUser? user, String location) {
   final entry = switch (user) {
     null => AppRoutes.login,

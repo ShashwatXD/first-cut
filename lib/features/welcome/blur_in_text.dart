@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
 
-/// Text whose letters come into focus one after another.
 class BlurInText extends StatelessWidget {
   const BlurInText(
     this.text, {

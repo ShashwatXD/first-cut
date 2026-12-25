@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
-import '../focus_blur.dart';
-import '../press_scale.dart';
-import '../settle_size.dart';
+import '../../widgets/widgets.dart';
 
-/// One question with its answers. With [isIntroOnly] the intro stands alone
-/// and large, then it shrinks to make space for the question.
 class QuestionView<T> extends StatelessWidget {
   const QuestionView({
     super.key,
@@ -74,16 +70,17 @@ class QuestionView<T> extends StatelessWidget {
         Wrap(
           alignment: WrapAlignment.center,
           spacing: AppSpacing.small,
+          runSpacing: AppSpacing.small,
           children: [
             for (final (index, option) in options.indexed)
               FocusIn(
                 key: ValueKey(option),
                 order: index / options.length,
-                child: _OptionChip(
+                child: TapChip(
                   label: labelOf(option),
                   icon: iconOf(option),
-                  isSelected: option == selected,
-                  onPick: () => onPick(option),
+                  isPicked: option == selected,
+                  onTap: () => onPick(option),
                 ),
               ),
           ],
@@ -95,37 +92,6 @@ class QuestionView<T> extends StatelessWidget {
   }
 }
 
-class _OptionChip extends StatelessWidget {
-  const _OptionChip({
-    required this.label,
-    required this.icon,
-    required this.isSelected,
-    required this.onPick,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isSelected ? AppColors.onAction : AppColors.textPrimary;
-    return PressScale(
-      child: ChoiceChip(
-        avatar: Icon(icon, size: AppSizes.stepIcon, color: color),
-        label: Text(label),
-        labelStyle: AppTypography.chip.copyWith(color: color),
-        selected: isSelected,
-        selectedColor: AppColors.action,
-        showCheckmark: false,
-        onSelected: (_) => onPick(),
-      ),
-    );
-  }
-}
-
-/// A short line that fills before the next question opens.
 class AnswerLine extends StatelessWidget {
   const AnswerLine({super.key, required this.isRunning});
 

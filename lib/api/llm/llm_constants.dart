@@ -4,20 +4,14 @@ abstract final class LlmConstants {
   static const apiRevision = '2026-05-20';
   static const timeout = Duration(seconds: 45);
   static const invalidKeyReason = 'API_KEY_INVALID';
+  static const maxAttempts = 2;
+  static const toolCallStep = 'function_call';
 
-  static const trimInstruction =
-      'You help a user trim a video. You get frames in order, each with its '
-      'time in seconds, and a request that says which part to keep. '
-      'Return the start and end, in seconds, of the one continuous part that '
-      'fits best. Set found to false if no frame fits the request.';
-
-  static const trimAnswerSchema = {
-    'type': 'object',
-    'properties': {
-      'found': {'type': 'boolean'},
-      'start_seconds': {'type': 'number'},
-      'end_seconds': {'type': 'number'},
-    },
-    'required': ['found', 'start_seconds', 'end_seconds'],
-  };
+  static const editInstruction =
+      'You edit a video by calling tools. You get frames in order, each with '
+      'its time in seconds, the parts that are kept now, and a request. All '
+      'times count from the start of the original video, also after a cut. '
+      'The frames are far apart, so start a little before the first frame '
+      'that fits and end a little after the last one. If no frame fits, or '
+      'the request is not about cutting this video, do not call a tool.';
 }

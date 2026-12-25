@@ -4,15 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
 import '../../providers/providers.dart';
-import '../app_modal.dart';
-import '../app_text_field.dart';
-import '../dashed_box.dart';
-import '../feedback_constants.dart';
-import '../small_button.dart';
+import '../../widgets/widgets.dart';
 import 'reference_icon.dart';
-import 'video_reference.dart';
 
-/// Takes a link or a file, and closes with the [VideoReference].
 class ReferenceModal extends ConsumerStatefulWidget {
   const ReferenceModal({super.key});
 
@@ -66,7 +60,7 @@ class _ReferenceModalState extends ConsumerState<ReferenceModal> {
           title: 'Add a reference',
           detail: 'A video whose style you like. The cut does not use it yet.',
           actions: [
-            SmallButton(
+            AppButton(
               label: 'Add to prompt',
               isMain: true,
               onTap: reference == null ? null : () => _add(reference),
@@ -95,49 +89,26 @@ class _ReferenceModalState extends ConsumerState<ReferenceModal> {
   }
 
   Widget _filePicker() {
-    final textTheme = Theme.of(context).textTheme;
     return DashedBox(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.medium),
-        child: Row(
-          spacing: AppSpacing.medium,
-          children: [
-            const Icon(
-              Icons.file_upload_outlined,
-              size: AppSizes.pickTileIcon,
-              color: AppColors.textPrimary,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _file?.name ?? 'Choose a video',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleMedium,
-                  ),
-                  Text(
-                    _hasPickFailed
-                        ? FeedbackConstants.galleryFailed
-                        : 'From your phone',
-                    style: textTheme.labelMedium,
-                  ),
-                ],
-              ),
-            ),
-            SmallButton(
-              label: _file == null ? 'Choose' : 'Change',
-              onTap: _isPicking ? null : _chooseFile,
-            ),
-          ],
+      child: AppRow(
+        title: _file?.name ?? 'Choose a video',
+        detail: _hasPickFailed
+            ? FeedbackConstants.galleryFailed
+            : 'From your phone',
+        leading: const Icon(
+          AppIcons.upload,
+          size: AppSizes.pickTileIcon,
+          color: AppColors.textPrimary,
+        ),
+        trailing: AppButton(
+          label: _file == null ? 'Choose' : 'Change',
+          onTap: _isPicking ? null : _chooseFile,
         ),
       ),
     );
   }
 }
 
-/// The signs of the sites, one over the other.
 class _LinkSources extends StatelessWidget {
   const _LinkSources();
 

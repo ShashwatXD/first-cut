@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
-import '../app_feedback.dart';
-import '../editor/prompt_composer.dart';
-import '../press_scale.dart';
-import '../square_icon_button.dart';
+import '../../providers/providers.dart';
+import '../../widgets/widgets.dart';
 import 'reference_icon.dart';
-import 'video_reference.dart';
 
-/// The bottom row of the composer.
 class ComposerToolbar extends StatelessWidget {
   const ComposerToolbar({
     super.key,
@@ -49,15 +45,14 @@ class ComposerToolbar extends StatelessWidget {
           ),
         ),
         SquareIconButton(
-          icon: Icons.auto_awesome,
+          icon: AppIcons.sparkle,
           label: 'Improve prompt',
           isLit: hasPrompt,
           onTap: () => showComingSoon(context),
         ),
-        // It needs a video, so sending opens the gallery.
-        SendButton(
+        SquareIconButton.send(
           isWorking: isPicking,
-          onSend: hasPrompt || reference != null ? onSend : null,
+          onTap: hasPrompt || reference != null ? onSend : null,
         ),
       ],
     );
@@ -71,29 +66,21 @@ class _AddReference extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PressScale(
-      child: Semantics(
-        button: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: const SizedBox(
-            height: AppSizes.sendButton,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: AppSpacing.small,
-              children: [
-                Icon(
-                  Icons.add_circle_outline,
-                  size: AppSizes.smallIcon,
-                  color: AppColors.textSecondary,
-                ),
-                Flexible(
-                  child: Text('Add reference', style: AppTypography.time),
-                ),
-              ],
+    return Pressable(
+      onTap: onTap,
+      child: const SizedBox(
+        height: AppSizes.sendButton,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AppSpacing.small,
+          children: [
+            Icon(
+              AppIcons.add,
+              size: AppSizes.smallIcon,
+              color: AppColors.textSecondary,
             ),
-          ),
+            Flexible(child: Text('Add reference', style: AppTypography.time)),
+          ],
         ),
       ),
     );
@@ -128,19 +115,15 @@ class _ReferenceChip extends StatelessWidget {
               style: AppTypography.chip,
             ),
           ),
-          Semantics(
-            button: true,
+          Pressable(
             label: 'Remove reference',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onRemove,
-              child: const SizedBox.square(
-                dimension: AppSizes.sendButton,
-                child: Icon(
-                  Icons.close,
-                  size: AppSizes.stepIcon,
-                  color: AppColors.textSecondary,
-                ),
+            onTap: onRemove,
+            child: const SizedBox.square(
+              dimension: AppSizes.sendButton,
+              child: Icon(
+                AppIcons.close,
+                size: AppSizes.stepIcon,
+                color: AppColors.textSecondary,
               ),
             ),
           ),

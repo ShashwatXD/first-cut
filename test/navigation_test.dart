@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:first_cut/app.dart';
-import 'package:first_cut/features/editor/prompt_constants.dart';
+import 'package:first_cut/widgets/widgets.dart';
 import 'package:first_cut/features/login/login_screen.dart';
 import 'package:first_cut/features/settings/settings_constants.dart';
 import 'package:first_cut/features/settings/settings_screen.dart';
@@ -17,6 +17,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'open_settings.dart';
 
 class _CancelledPicker extends VideoPicker {
   int openCount = 0;
@@ -80,8 +82,7 @@ void main() {
 
   testWidgets('settings opens from the welcome screen', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: FirstCutApp()));
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
@@ -93,8 +94,7 @@ void main() {
     });
     await PreferenceUtils.set(PreferenceKeys.isFirstCutDone, true);
     await tester.pumpWidget(const ProviderScope(child: FirstCutApp()));
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();

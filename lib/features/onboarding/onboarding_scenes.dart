@@ -4,10 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
 import '../../providers/providers.dart';
-import '../focus_blur.dart';
-import 'onboarding_icons.dart';
+import '../../widgets/widgets.dart';
+import 'source_card.dart';
 
-/// One card for each answer. The picked card rises and the others get darker.
 class SourceCards extends StatelessWidget {
   const SourceCards({super.key, required this.picked});
 
@@ -15,12 +14,14 @@ class SourceCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _CardRow(
+    final sources = HeardFrom.inGroup(null);
+    return _CardFan(
       cardWidth: AppSizes.sourceCardWidth,
+      middle: sources.indexOf(picked ?? HeardFrom.friend).toDouble(),
       cards: [
-        for (final source in HeardFrom.inGroup(null))
-          _SourceCard(
-            icon: source.icon,
+        for (final source in sources)
+          SourceCard(
+            source: source,
             isPicked: source == picked,
             isDimmed: picked != null && source != picked,
           ),
@@ -29,52 +30,6 @@ class SourceCards extends StatelessWidget {
   }
 }
 
-class _SourceCard extends StatelessWidget {
-  const _SourceCard({
-    required this.icon,
-    required this.isPicked,
-    required this.isDimmed,
-  });
-
-  final IconData icon;
-  final bool isPicked;
-  final bool isDimmed;
-
-  @override
-  Widget build(BuildContext context) {
-    final duration = AppMotion.of(context, AppMotion.standard);
-    return AnimatedSlide(
-      duration: duration,
-      curve: AppMotion.settle,
-      offset: Offset(0, isPicked ? -AppMotion.pickedCardRise : 0),
-      child: AnimatedContainer(
-        duration: duration,
-        height: AppSizes.sceneHeight,
-        alignment: Alignment.topLeft,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.small,
-          vertical: AppSpacing.medium,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: Border.all(color: AppColors.outline),
-          borderRadius: BorderRadius.circular(AppSizes.cardRadius),
-        ),
-        foregroundDecoration: BoxDecoration(
-          color: isDimmed ? AppColors.previewShade : AppColors.glowEnd,
-          borderRadius: BorderRadius.circular(AppSizes.cardRadius),
-        ),
-        child: Icon(
-          icon,
-          size: AppSizes.smallIcon,
-          color: AppColors.textPrimary,
-        ),
-      ),
-    );
-  }
-}
-
-/// Photos of footage. Every pick deals them again in a new order.
 class FootageCards extends StatelessWidget {
   const FootageCards({super.key, required this.videoKind});
 
@@ -84,9 +39,10 @@ class FootageCards extends StatelessWidget {
   Widget build(BuildContext context) {
     const photos = AppCollage.photos;
     final first = videoKind?.index ?? 0;
-    return _CardRow(
+    return _CardFan(
       key: ValueKey(videoKind),
       cardWidth: AppSizes.footageCardWidth,
+      middle: (photos.length - 1) / 2,
       cards: [
         for (var index = 0; index < photos.length; index++)
           ClipRRect(
@@ -102,47 +58,60 @@ class FootageCards extends StatelessWidget {
   }
 }
 
-/// Tilted cards that rise from the bottom edge one after another.
-class _CardRow extends StatelessWidget {
-  const _CardRow({super.key, required this.cards, required this.cardWidth});
+class _CardFan extends StatelessWidget {
+  const _CardFan({
+    super.key,
+    required this.cards,
+    required this.cardWidth,
+    required this.middle,
+  });
 
   final List<Widget> cards;
   final double cardWidth;
 
+  final double middle;
+
   @override
   Widget build(BuildContext context) {
+    final duration = AppMotion.of(context, AppMotion.entrance);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final step = (constraints.maxWidth - cardWidth) / (cards.length - 1);
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            for (final (index, card) in cards.indexed)
-              Positioned(
-                left: step * index,
-                top: AppSizes.sceneCardTop,
-                width: cardWidth,
-                child: FocusIn(
-                  order: index / cards.length,
-                  offset: AppSizes.sceneHeight,
-                  child: RotationTransition(
-                    turns: AlwaysStoppedAnimation(
-                      index.isEven
-                          ? -AppSizes.sceneCardTurns
-                          : AppSizes.sceneCardTurns,
+        final firstLeft = (constraints.maxWidth - cardWidth) / 2;
+        return ExcludeSemantics(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (final (index, card) in cards.indexed)
+                AnimatedPositioned(
+                  duration: duration,
+                  curve: AppMotion.settle,
+                  left:
+                      firstLeft +
+                      (index - middle) * (cardWidth + AppSizes.sceneCardGap),
+                  top: AppSizes.sceneCardTop + _dropOf(index),
+                  width: cardWidth,
+                  child: AnimatedRotation(
+                    duration: duration,
+                    curve: AppMotion.settle,
+                    turns: (index - middle) * AppSizes.sceneCardTurns,
+                    child: FocusIn(
+                      order: (index - middle).abs() / cards.length,
+                      offset: AppSizes.sceneHeight,
+                      child: card,
                     ),
-                    child: card,
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
       },
     );
   }
+
+  double _dropOf(int index) =>
+      AppSizes.sceneCardDrop * (index - middle) * (index - middle);
 }
 
-/// Counts the seconds on this question, like a camera that is recording.
 class RecordingClock extends StatefulWidget {
   const RecordingClock({super.key});
 
@@ -185,10 +154,9 @@ class _RecordingClockState extends State<RecordingClock> {
                   opacity: _elapsed.inSeconds.isEven
                       ? 1
                       : AppMotion.waitingOpacity,
-                  child: const Icon(
-                    Icons.circle,
-                    size: AppSizes.recordingDot,
-                    color: AppColors.limit,
+                  child: CircleAvatar(
+                    radius: AppSizes.recordingDot / 2,
+                    backgroundColor: AppColors.limit,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.small),

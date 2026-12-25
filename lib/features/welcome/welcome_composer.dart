@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
-import '../app_modal.dart';
-import '../editor/prompt_constants.dart';
-import '../footage_frame.dart';
+import '../../providers/providers.dart';
+import '../../widgets/widgets.dart';
 import 'composer_toolbar.dart';
 import 'pick_video_tile.dart';
 import 'reference_modal.dart';
-import 'video_reference.dart';
 
-/// Where the user picks a video and, if they want, says which part to keep.
 class WelcomeComposer extends StatelessWidget {
   const WelcomeComposer({
     super.key,
@@ -23,12 +20,10 @@ class WelcomeComposer extends StatelessWidget {
 
   final TextEditingController field;
 
-  /// Goes up by one each time the home screen breathes.
   final int breath;
   final bool isPicking;
   final VideoReference? reference;
 
-  /// Gets null when the user removes the reference.
   final ValueChanged<VideoReference?> onReferenceChanged;
   final VoidCallback onPick;
 
@@ -59,7 +54,10 @@ class WelcomeComposer extends StatelessWidget {
               child: Column(
                 spacing: AppSpacing.medium,
                 children: [
-                  _promptInput(context),
+                  PromptField(
+                    controller: field,
+                    hint: 'Describe the part to keep…',
+                  ),
                   ValueListenableBuilder(
                     valueListenable: field,
                     builder: (context, prompt, _) => ComposerToolbar(
@@ -85,24 +83,6 @@ class WelcomeComposer extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _promptInput(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return TextField(
-      controller: field,
-      minLines: 1,
-      maxLines: 4,
-      maxLength: PromptConstants.maxLength,
-      textInputAction: TextInputAction.done,
-      onTapOutside: (_) => FocusScope.of(context).unfocus(),
-      style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w400),
-      cursorColor: AppColors.selection,
-      decoration: InputDecoration.collapsed(
-        hintText: 'Describe the part to keep…',
-        hintStyle: textTheme.bodyLarge?.copyWith(color: AppColors.textHint),
-      ).copyWith(counterText: ''),
     );
   }
 }

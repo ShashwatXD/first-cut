@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
-import '../app_feedback.dart';
-import '../small_button.dart';
+import '../../widgets/widgets.dart';
 import 'settings_constants.dart';
 import 'settings_widgets.dart';
 
-/// The switches move, but nothing is sent or saved yet.
 class NotificationsSection extends StatefulWidget {
   const NotificationsSection({super.key});
 
@@ -18,7 +16,6 @@ class _NotificationsSectionState extends State<NotificationsSection>
     with AutomaticKeepAliveClientMixin {
   final Set<NotificationTopic> _mutedTopics = {};
 
-  /// Keeps the switches as they are when the user looks at another tab.
   @override
   bool get wantKeepAlive => true;
 
@@ -63,10 +60,10 @@ class BillingSection extends StatelessWidget {
         SettingsGroup(
           heading: 'Plan',
           children: [
-            SettingsRow(
+            AppRow(
               title: 'Free',
               detail: 'There is no paid plan yet',
-              trailing: SmallButton(
+              trailing: AppButton(
                 label: 'See plans',
                 isMain: true,
                 onTap: () => showComingSoon(context),
@@ -77,11 +74,8 @@ class BillingSection extends StatelessWidget {
         const SettingsGroup(
           heading: 'Invoices',
           children: [
-            SettingsRow(
-              leading: Icon(
-                Icons.receipt_long_outlined,
-                color: AppColors.textSecondary,
-              ),
+            AppRow(
+              leading: Icon(AppIcons.receipt, color: AppColors.textSecondary),
               title: 'No invoices',
               detail: 'They will show up here',
             ),
@@ -104,14 +98,14 @@ class TeamSection extends StatelessWidget {
       children: [
         SettingsGroup(
           children: [
-            SettingsRow(
+            AppRow(
               leading: const Icon(
-                Icons.person_add_alt_outlined,
+                AppIcons.personAdd,
                 color: AppColors.textPrimary,
               ),
               title: 'Just you for now',
               detail: 'Share footage and cuts',
-              trailing: SmallButton(
+              trailing: AppButton(
                 label: 'Invite',
                 onTap: () => showComingSoon(context),
               ),

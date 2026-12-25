@@ -13,9 +13,7 @@ import '../../design/design.dart';
 import '../../navigation/app_routes.dart';
 import '../../providers/providers.dart';
 import '../../storage/preference_utils.dart';
-import '../footage_frame.dart';
-import '../press_scale.dart';
-import '../settle_size.dart';
+import '../../widgets/widgets.dart';
 import 'prompt_composer.dart';
 import 'prompt_errors.dart';
 import 'prompt_progress.dart';
@@ -27,7 +25,6 @@ class EditorScreen extends ConsumerWidget {
 
   final String videoPath;
 
-  /// Written before the video was picked. Sent when the frames are ready.
   final String prompt;
 
   @override
@@ -54,7 +51,6 @@ class EditorScreen extends ConsumerWidget {
   }
 }
 
-/// Shows its full layout at once and fills it in when [state] is ready.
 class _Editor extends ConsumerStatefulWidget {
   const _Editor({
     required this.videoPath,
@@ -99,7 +95,6 @@ class _EditorViewState extends ConsumerState<_Editor> {
     super.dispose();
   }
 
-  /// The footage card covers the bubble until the page has settled.
   void _waitForPage() {
     if (!mounted) return;
     final entrance = ModalRoute.of(context)?.animation;
@@ -117,8 +112,6 @@ class _EditorViewState extends ConsumerState<_Editor> {
     _sendWaitingPrompt();
   }
 
-  /// Shows a message instead of opening Settings when no key is saved, because
-  /// the user did not tap anything here.
   Future<void> _sendWaitingPrompt() async {
     final hasKey = await ref.read(geminiKeyProvider.future) != null;
     if (!mounted) return;
@@ -137,7 +130,6 @@ class _EditorViewState extends ConsumerState<_Editor> {
     final hasKey = await ref.read(geminiKeyProvider.future) != null;
     if (!mounted || _isWorking) return;
     if (!hasKey) {
-      // The prompt stays in the field for when the user comes back.
       if (widget.state != null) {
         ref.read(editorControllerProvider(widget.videoPath).notifier).pause();
       }
@@ -166,7 +158,6 @@ class _EditorViewState extends ConsumerState<_Editor> {
         composer.size;
   }
 
-  /// Moves from reading to finding when the last frame is in.
   void _onFrames(AsyncValue<List<Uint8List?>> frames) {
     final sentPrompt = _sentPrompt;
     if (!mounted || sentPrompt == null || _phase != PromptPhase.reading) return;
@@ -253,8 +244,8 @@ class _EditorViewState extends ConsumerState<_Editor> {
                                     AppConfig.instance.timelineFrameCount,
                                 result: state == null
                                     ? ''
-                                    : 'Kept ${_seconds(state.trim.start)} to '
-                                          '${_seconds(state.trim.end)}',
+                                    : 'Kept ${_seconds(state.timeline.start)} to '
+                                          '${_seconds(state.timeline.end)}',
                               ),
                       ),
                     ),
@@ -279,7 +270,7 @@ class _EditorViewState extends ConsumerState<_Editor> {
             SettleSize(
               duration: AppMotion.cut,
               child: state != null && state.isFinished
-                  ? _CutResult(trim: state.trim)
+                  ? _CutResult(trim: state.timeline)
                   : _CutAction(
                       composer: PromptComposer(
                         key: _composerKey,
@@ -319,7 +310,7 @@ class _EditorViewState extends ConsumerState<_Editor> {
   }
 
   AsyncValue<List<Uint8List?>> _watchFrames() {
-    final trim = widget.state?.trim;
+    final trim = widget.state?.timeline;
     if (trim == null) return const AsyncLoading();
     return ref.watch(
       timelineFramesProvider((
@@ -330,7 +321,6 @@ class _EditorViewState extends ConsumerState<_Editor> {
   }
 }
 
-/// Keeps the preview out of focus while a prompt is worked on.
 class _WorkBlur extends StatelessWidget {
   const _WorkBlur({required this.isBlurred, required this.child});
 
@@ -357,7 +347,6 @@ class _WorkBlur extends StatelessWidget {
   }
 }
 
-/// Fades its child in, and out again when it becomes null.
 class _Fade extends StatelessWidget {
   const _Fade({required this.child, this.appearsAtOnce = false});
 
@@ -411,7 +400,7 @@ class _Timeline extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final trim = state.trim;
+    final trim = state.timeline;
     final isFinished = state.isFinished;
     final frames = ref.watch(
       timelineFramesProvider((
@@ -466,7 +455,6 @@ class _TimelinePlaceholder extends StatelessWidget {
   }
 }
 
-/// Empty until the times are known, but always the same height.
 class _TimeLabels extends StatelessWidget {
   const _TimeLabels({this.start, this.end});
 
@@ -497,7 +485,6 @@ class _CutAction extends StatelessWidget {
   final Widget composer;
   final String? error;
 
-  /// Leaves only the composer, to make room for the keyboard.
   final bool isCompact;
   final VoidCallback? onCut;
 
@@ -528,11 +515,9 @@ class _CutAction extends StatelessWidget {
         ],
         if (!isCompact) ...[
           const SizedBox(height: AppSpacing.small),
-          PressScale(
-            child: FilledButton(
-              onPressed: onCut == null ? null : () => _cut(onCut),
-              child: const Text('Cut'),
-            ),
+          AppButton.wide(
+            label: 'Cut',
+            onTap: onCut == null ? null : () => _cut(onCut),
           ),
         ],
       ],
@@ -543,7 +528,7 @@ class _CutAction extends StatelessWidget {
 class _CutResult extends StatelessWidget {
   const _CutResult({required this.trim});
 
-  final TrimRange trim;
+  final Timeline trim;
 
   @override
   Widget build(BuildContext context) {
@@ -562,11 +547,9 @@ class _CutResult extends StatelessWidget {
           style: textTheme.bodyLarge,
         ),
         const SizedBox(height: AppSpacing.large),
-        PressScale(
-          child: FilledButton(
-            onPressed: () => context.go(AppRoutes.welcome),
-            child: const Text('Pick another video'),
-          ),
+        AppButton.wide(
+          label: 'Pick another video',
+          onTap: () => context.go(AppRoutes.welcome),
         ),
       ],
     );
@@ -589,9 +572,9 @@ class _EditorError extends StatelessWidget {
       children: [
         Text(message, style: Theme.of(context).textTheme.bodyLarge),
         const SizedBox(height: AppSpacing.large),
-        FilledButton(
-          onPressed: () => context.go(AppRoutes.welcome),
-          child: const Text('Back'),
+        AppButton.wide(
+          label: 'Back',
+          onTap: () => context.go(AppRoutes.welcome),
         ),
       ],
     );

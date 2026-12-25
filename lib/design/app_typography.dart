@@ -54,6 +54,12 @@ abstract final class AppTypography {
     color: AppColors.textPrimary,
   );
 
+  static const caption = TextStyle(
+    fontFamily: interfaceFamily,
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textPrimary,
+  );
   static const time = TextStyle(
     fontFamily: interfaceFamily,
     fontSize: 14,

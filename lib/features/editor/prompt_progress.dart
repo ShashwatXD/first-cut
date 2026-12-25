@@ -3,20 +3,15 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
-import '../app_loader.dart';
-import '../focus_blur.dart';
-import '../settle_size.dart';
+import '../../widgets/widgets.dart';
 
 enum PromptPhase { reading, finding, done }
 
-/// The sent prompt. It starts as the composer and shrinks into a bubble in the
-/// top right corner.
 class PromptBubble extends StatelessWidget {
   const PromptBubble({super.key, required this.prompt, required this.from});
 
   final String prompt;
 
-  /// Where the composer was, inside the space this widget fills.
   final Rect from;
 
   @override
@@ -70,7 +65,6 @@ class PromptBubble extends StatelessWidget {
   }
 }
 
-/// Lists only work that really happens, each step when it starts.
 class PromptSteps extends StatelessWidget {
   const PromptSteps({
     super.key,
@@ -84,7 +78,6 @@ class PromptSteps extends StatelessWidget {
   final int readFrames;
   final int totalFrames;
 
-  /// What the trim became, for the last step.
   final String result;
 
   @override
@@ -95,7 +88,6 @@ class PromptSteps extends StatelessWidget {
       color: AppColors.previewShade,
       child: Align(
         alignment: Alignment.bottomLeft,
-        // The space is short for a moment while the keyboard closes.
         child: SingleChildScrollView(
           reverse: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -107,7 +99,7 @@ class PromptSteps extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _Step(
-                  icon: Icons.movie_outlined,
+                  icon: AppIcons.film,
                   title: 'Footage',
                   detail: isReading
                       ? 'Reading frame ${readFrames + 1} of $totalFrames'
@@ -116,7 +108,7 @@ class PromptSteps extends StatelessWidget {
                 ),
                 if (!isReading)
                   _Step(
-                    icon: Icons.search,
+                    icon: AppIcons.search,
                     title: 'Request',
                     detail: isDone
                         ? 'Found the part you described'
@@ -125,7 +117,7 @@ class PromptSteps extends StatelessWidget {
                   ),
                 if (isDone)
                   _Step(
-                    icon: Icons.content_cut,
+                    icon: AppIcons.scissors,
                     title: 'Trim',
                     detail: result,
                     isDone: true,
@@ -139,7 +131,6 @@ class PromptSteps extends StatelessWidget {
   }
 }
 
-/// Rises into focus, then turns bright with a tick when its work is done.
 class _Step extends StatelessWidget {
   const _Step({
     required this.icon,
@@ -221,7 +212,7 @@ class _StepStatus extends StatelessWidget {
             ScaleTransition(scale: animation, child: child),
         child: isDone
             ? const Icon(
-                Icons.check,
+                AppIcons.check,
                 size: AppSizes.stepIcon,
                 color: AppColors.selection,
               )
@@ -231,48 +222,19 @@ class _StepStatus extends StatelessWidget {
   }
 }
 
-/// A soft light that moves across text while its work is running.
-class TextShimmer extends StatefulWidget {
+class TextShimmer extends StatelessWidget {
   const TextShimmer({super.key, required this.child});
 
   final Widget child;
 
   @override
-  State<TextShimmer> createState() => _TextShimmerState();
-}
-
-class _TextShimmerState extends State<TextShimmer>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _sweep = AnimationController(
-    vsync: this,
-    duration: AppMotion.shimmer,
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _sweep.reset();
-    } else if (!_sweep.isAnimating) {
-      _sweep.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _sweep.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _sweep,
-      builder: (context, child) => ShaderMask(
+    return LoopBuilder(
+      builder: (_, sweep, child) => ShaderMask(
         blendMode: BlendMode.srcIn,
         shaderCallback: (bounds) => LinearGradient(
-          begin: Alignment(_sweep.value * 4 - 3, 0),
-          end: Alignment(_sweep.value * 4 - 1, 0),
+          begin: Alignment(sweep * 4 - 3, 0),
+          end: Alignment(sweep * 4 - 1, 0),
           colors: const [
             AppColors.textSecondary,
             AppColors.textPrimary,
@@ -281,7 +243,7 @@ class _TextShimmerState extends State<TextShimmer>
         ).createShader(bounds),
         child: child,
       ),
-      child: widget.child,
+      child: child,
     );
   }
 }

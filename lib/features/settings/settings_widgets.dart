@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../design/design.dart';
+import '../../widgets/widgets.dart';
 
-/// One tab of the settings: a title, a line about it, and its groups.
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
     super.key,
@@ -16,7 +16,6 @@ class SettingsSection extends StatelessWidget {
   final String title;
   final String detail;
 
-  /// Marks a section that only shows how it will look.
   final bool isPreview;
   final List<Widget> children;
 
@@ -74,7 +73,6 @@ class _PreviewBadge extends StatelessWidget {
   }
 }
 
-/// A heading with a card that holds rows.
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({super.key, this.heading, required this.children});
 
@@ -120,48 +118,6 @@ class SettingsGroup extends StatelessWidget {
   }
 }
 
-class SettingsRow extends StatelessWidget {
-  const SettingsRow({
-    super.key,
-    required this.title,
-    this.detail,
-    this.leading,
-    this.trailing,
-  });
-
-  final String title;
-  final String? detail;
-  final Widget? leading;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.medium),
-      child: Row(
-        spacing: AppSpacing.medium,
-        children: [
-          ?leading,
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: textTheme.titleMedium),
-                if (detail case final detail?)
-                  Text(detail, style: textTheme.labelMedium),
-              ],
-            ),
-          ),
-          ?trailing,
-        ],
-      ),
-    );
-  }
-}
-
-/// The whole row is the touch area. The thumb stretches under the finger and
-/// then slides over.
 class SettingsSwitchRow extends StatefulWidget {
   const SettingsSwitchRow({
     super.key,
@@ -197,7 +153,7 @@ class _SettingsSwitchRowState extends State<SettingsSwitchRow> {
           onTap: _toggle,
           onHighlightChanged: (isPressed) =>
               setState(() => _isPressed = isPressed),
-          child: SettingsRow(
+          child: AppRow(
             title: widget.title,
             detail: widget.detail,
             trailing: _switch(context),
@@ -236,7 +192,6 @@ class _SettingsSwitchRowState extends State<SettingsSwitchRow> {
   }
 }
 
-/// Equal choices with a highlight that slides to the picked one.
 class SlidingChoice extends StatelessWidget {
   const SlidingChoice({
     super.key,

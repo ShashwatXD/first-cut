@@ -1,9 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
-import 'video_reference.dart';
+import '../../providers/providers.dart';
 
-/// The round sign of the place a reference comes from.
+extension ReferenceSourceLook on ReferenceSource {
+  IconData get icon => switch (this) {
+    ReferenceSource.youTube => AppIcons.youTube,
+    ReferenceSource.tikTok => AppIcons.tikTok,
+    ReferenceSource.instagram => AppIcons.instagram,
+    ReferenceSource.phone => AppIcons.film,
+  };
+
+  List<Color> get colors => switch (this) {
+    ReferenceSource.youTube => AppColors.youTube,
+    ReferenceSource.tikTok => AppColors.tikTok,
+    ReferenceSource.instagram => AppColors.instagram,
+    ReferenceSource.phone => AppColors.phoneVideo,
+  };
+}
+
 class ReferenceIcon extends StatelessWidget {
   const ReferenceIcon({super.key, required this.source});
 

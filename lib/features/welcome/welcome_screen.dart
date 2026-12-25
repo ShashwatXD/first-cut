@@ -9,13 +9,9 @@ import '../../config/app_config.dart';
 import '../../design/design.dart';
 import '../../navigation/app_routes.dart';
 import '../../providers/providers.dart';
-import '../app_feedback.dart';
-import '../edge_fade.dart';
-import '../feedback_constants.dart';
-import '../focus_blur.dart';
-import '../tap_chip.dart';
+import '../../widgets/widgets.dart';
+import '../drawer/app_drawer.dart';
 import 'blur_in_text.dart';
-import 'video_reference.dart';
 import 'welcome_composer.dart';
 import 'welcome_constants.dart';
 
@@ -33,7 +29,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     duration: AppMotion.entrance,
   );
 
-  /// Runs forward when the editor opens and back when it closes.
   late final AnimationController _leaving = AnimationController(
     vsync: this,
     duration: AppMotion.standard,
@@ -51,7 +46,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     _breathTimer = Timer.periodic(AppMotion.breath, (_) => _breathe());
   }
 
-  /// Rests while another screen covers this one, or with less motion.
   void _breathe() {
     final isCovered = !(ModalRoute.of(context)?.isCurrent ?? true);
     if (isCovered || MediaQuery.disableAnimationsOf(context)) return;
@@ -129,17 +123,15 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
       child: Scaffold(
         backgroundColor: AppColors.editorBackground,
         extendBodyBehindAppBar: true,
-        appBar: AppBar(
-          // Stays clear when the page scrolls under it.
-          scrolledUnderElevation: 0,
-          actions: [
-            IconButton(
-              tooltip: 'Settings',
-              onPressed: () => context.push(AppRoutes.settings),
-              icon: const Icon(Icons.settings_outlined),
-            ),
-          ],
-        ),
+        drawer: const AppDrawer(),
+        // Android keeps the outermost edge for its own back swipe.
+        drawerEdgeDragWidth:
+            MediaQuery.systemGestureInsetsOf(context).left +
+            AppSizes.drawerSwipeEdge,
+        onDrawerChanged: (isOpen) {
+          if (isOpen) FocusScope.of(context).unfocus();
+        },
+        appBar: AppBar(scrolledUnderElevation: 0),
         body: AnimatedContainer(
           duration: AppMotion.of(context, AppMotion.breath ~/ 2),
           curve: Curves.easeInOut,
@@ -241,7 +233,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     );
   }
 
-  /// Takes its child away while the composer grows into the editor.
   Widget _leavingBlur(Widget child) {
     return AnimatedBuilder(
       animation: _leaving,

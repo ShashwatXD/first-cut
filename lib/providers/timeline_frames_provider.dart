@@ -8,25 +8,22 @@ import 'editor_constants.dart';
 
 typedef TimelineRequest = ({String videoPath, Duration videoLength});
 
-/// Emits the list again each time a new frame is ready, so frames can appear
-/// one by one. A frame that could not be read is null.
 final timelineFramesProvider = StreamProvider.autoDispose
     .family<List<Uint8List?>, TimelineRequest>((ref, request) async* {
       final frameCount = AppConfig.instance.timelineFrameCount;
       final frames = <Uint8List?>[];
       for (final time in frameTimes(request.videoLength, frameCount)) {
-        frames.add(await _readFrame(request.videoPath, time));
+        frames.add(await readFrame(request.videoPath, time));
         yield List.unmodifiable(frames);
       }
     });
 
-/// Times at the middle of [count] equal parts of the video.
 List<Duration> frameTimes(Duration videoLength, int count) => [
   for (var index = 0; index < count; index++)
     videoLength * ((index + 0.5) / count),
 ];
 
-Future<Uint8List?> _readFrame(String videoPath, Duration time) async {
+Future<Uint8List?> readFrame(String videoPath, Duration time) async {
   try {
     return await VideoThumbnail.thumbnailData(
       video: videoPath,

@@ -6,15 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
 import '../../providers/providers.dart';
-import '../bottom_glow.dart';
-import '../focus_blur.dart';
+import '../../widgets/widgets.dart';
 import 'onboarding_icons.dart';
 import 'onboarding_scenes.dart';
 import 'question_view.dart';
 
 enum _Question { heardFrom, role, videoKind }
 
-/// Greets the user, then asks three questions one after another.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -30,8 +28,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   UserRole? _role;
   VideoKind? _videoKind;
 
-  /// Ends the greeting, and later moves on after the first answer.
   Timer? _nextTimer;
+
+  bool get _isMovingOn => !_isGreeting && (_nextTimer?.isActive ?? false);
 
   bool get _canGoBack => _question != _Question.heardFrom || _openGroup != null;
 
@@ -61,12 +60,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return;
     }
     setState(() => _heardFrom = source);
-    _nextTimer = Timer(AppMotion.answerHold, () => _show(_Question.role));
+    _moveOnTo(_Question.role);
   }
 
   void _pickRole(UserRole role) {
     HapticFeedback.selectionClick();
     setState(() => _role = role);
+    _moveOnTo(_Question.videoKind);
+  }
+
+  void _moveOnTo(_Question question) {
+    _nextTimer?.cancel();
+    _nextTimer = Timer(AppMotion.answerHold, () => _show(question));
   }
 
   void _pickVideoKind(VideoKind videoKind) {
@@ -85,7 +90,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  /// The router opens the home screen when the answers are saved.
   Future<void> _finish() async {
     final heardFrom = _heardFrom;
     final role = _role;
@@ -153,7 +157,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  /// The old child leaves upwards before the new one comes into focus.
   Widget _switcher(Widget child) {
     return AnimatedSwitcher(
       duration: AppMotion.of(context, AppMotion.entrance),
@@ -181,7 +184,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         labelOf: (source) => source.label,
         iconOf: (source) => source.icon,
         onPick: _pickHeardFrom,
-        footer: AnswerLine(isRunning: _heardFrom != null),
+        footer: AnswerLine(isRunning: _isMovingOn),
       ),
       _Question.role => QuestionView(
         intro: 'Let\'s make First Cut yours',
@@ -191,10 +194,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         labelOf: (role) => role.label,
         iconOf: (role) => role.icon,
         onPick: _pickRole,
-        footer: FilledButton(
-          onPressed: _role == null ? null : () => _show(_Question.videoKind),
-          child: const Text('Continue'),
-        ),
+        footer: AnswerLine(isRunning: _isMovingOn),
       ),
       _Question.videoKind => QuestionView(
         intro: 'It all comes together, $name',
@@ -204,9 +204,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         labelOf: (videoKind) => videoKind.label,
         iconOf: (videoKind) => videoKind.icon,
         onPick: _pickVideoKind,
-        footer: FilledButton(
-          onPressed: _videoKind == null ? null : _finish,
-          child: const Text('Get started'),
+        footer: AppButton.wide(
+          label: 'Get started',
+          onTap: _videoKind == null ? null : _finish,
         ),
       ),
     };

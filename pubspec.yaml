@@ -27,6 +27,7 @@ flutter:
   uses-material-design: true
   # The font licences must ship with the fonts.
   assets:
+    - assets/fonts/MIT-Phosphor.txt
     - assets/fonts/OFL-Geist.txt
     - assets/fonts/OFL-Newsreader.txt
     - assets/welcome/
@@ -39,6 +40,9 @@ flutter:
           weight: 500
         - asset: assets/fonts/Geist-SemiBold.ttf
           weight: 600
+    - family: Phosphor
+      fonts:
+        - asset: assets/fonts/Phosphor.ttf
     - family: Newsreader
       fonts:
         - asset: assets/fonts/Newsreader-Light.ttf

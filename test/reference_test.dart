@@ -1,7 +1,6 @@
 import 'package:first_cut/design/design.dart';
-import 'package:first_cut/features/feedback_constants.dart';
+import 'package:first_cut/widgets/widgets.dart';
 import 'package:first_cut/features/welcome/reference_modal.dart';
-import 'package:first_cut/features/welcome/video_reference.dart';
 import 'package:first_cut/features/welcome/welcome_screen.dart';
 import 'package:first_cut/providers/providers.dart';
 import 'package:first_cut/storage/preference_utils.dart';

@@ -11,14 +11,14 @@ flutter run --dart-define-from-file=dev_config.json
 
 ## How it works
 
-1. Log in with only a name, then answer three short questions. They are saved on the phone, and the home screen uses them. Log out in Settings to see this again.
+1. Log in with only a name, then answer three short questions. They are saved on the phone, and the home screen uses them. Log out from the menu on your name in the drawer to see this again.
 2. Pick a video from the gallery. You can write which part to keep first.
 3. Frames from the video fill the timeline one by one.
 4. Drag the edges to trim. The preview follows your finger.
-5. Or write which part to keep in the box under the timeline. Gemini picks the start and end from the timeline frames.
+5. Or write what to keep or remove in the box under the timeline. Gemini looks at one frame per second and calls the same editing functions as your finger.
 6. Tap **Cut**, and the kept part plays in a loop.
 
-The cut is only a start time and an end time. The app does not save a new video file yet.
+The cut is only a list of times. The app does not save a new video file yet.
 
 ## Structure
 
@@ -28,15 +28,19 @@ lib/
     llm/        Gemini: LlmService sends, LlmRepo builds and reads
     backend/    BackendService for our own server, not used yet
   config/       AppConfig, values injected at build time
+  models/       the app's data. Timeline holds every edit, all exported from models.dart
+  tools/        the edits that Gemini can call
   design/       colours, spacing, sizes, motion, text styles, theme
   navigation/   routes and go_router setup
   providers/    Riverpod state, all exported from providers.dart
   storage/      PreferenceUtils for settings, SecureStorageUtils for the API key
+  widgets/      shared widgets, all exported from widgets.dart
   features/
     login/      ask for a name
     onboarding/ greeting and three questions
     welcome/    pick a video
     editor/     preview, timeline and prompt
+    drawer/     side menu on the home screen
     settings/   add or remove the Gemini key
 ```
 
@@ -54,6 +58,10 @@ lib/
 flutter analyze
 flutter test
 ```
+
+## Icons
+
+All icons come from [Phosphor](https://phosphoricons.com) (MIT). Use them through `AppIcons`.
 
 ## Photo credits
 

@@ -6,7 +6,6 @@ import '../../design/design.dart';
 import 'settings_constants.dart';
 import 'settings_widgets.dart';
 
-/// Shows sample numbers until the app counts cuts.
 class UsageSection extends StatefulWidget {
   const UsageSection({super.key});
 
@@ -59,7 +58,6 @@ class _UsageSectionState extends State<UsageSection> {
   }
 }
 
-/// Bars that grow from the bottom one after another.
 class _Bars extends StatelessWidget {
   const _Bars({super.key, required this.values});
 

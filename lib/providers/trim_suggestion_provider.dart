@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_exception.dart';
-import '../api/llm/llm_repo.dart';
-import '../config/app_config.dart';
+import '../models/models.dart';
+import '../tools/editor_tools.dart';
+import '../tools/tool_handler.dart';
 import 'api_provider.dart';
+import 'editor_constants.dart';
 import 'editor_provider.dart';
 import 'gemini_key_provider.dart';
 import 'timeline_frames_provider.dart';
 
-/// Loading while Gemini works, then data once the trim is applied.
-/// Closing the prompt disposes this, and a late answer is ignored.
 final trimSuggestionProvider = NotifierProvider.autoDispose
     .family<TrimSuggestionController, AsyncValue<void>, String>(
       TrimSuggestionController.new,
@@ -20,56 +20,62 @@ class TrimSuggestionController extends Notifier<AsyncValue<void>> {
 
   final String videoPath;
 
+  List<TimedFrame>? _frames;
+
   @override
   AsyncValue<void> build() => const AsyncData(null);
 
-  Future<void> suggest(String request) async {
+  Future<void> suggest(String prompt) async {
     if (state.isLoading) return;
     state = const AsyncLoading();
-    final result = await AsyncValue.guard(() => _suggest(request));
+    final result = await AsyncValue.guard(() => _suggest(prompt));
     if (ref.mounted) state = result;
   }
 
-  Future<void> _suggest(String request) async {
+  Future<void> _suggest(String prompt) async {
     final editor = ref.read(editorControllerProvider(videoPath).notifier);
-    final videoLength = ref
+    final timeline = ref
         .read(editorControllerProvider(videoPath))
         .requireValue
-        .trim
-        .videoLength;
-    final frames = _timedFrames(videoLength);
+        .timeline;
     final llmRepo = ref.read(llmRepoProvider);
 
     final apiKey = await ref.read(geminiKeyProvider.future);
     if (apiKey == null) throw const ApiException(ApiFailure.missingKey);
 
-    final suggestion = await llmRepo.suggestTrim(
+    final frames = _frames ?? await _readFrames(timeline.videoLength);
+    if (!ref.mounted) return;
+    if (frames.isEmpty) throw const ApiException(ApiFailure.badResponse);
+    _frames = frames;
+
+    final handler = ToolHandler(editorTools);
+    final edited = await llmRepo.requestEdit(
       apiKey: apiKey,
-      request: request,
-      videoLength: videoLength,
-      frames: frames,
+      request: EditRequest(
+        prompt: prompt,
+        videoLength: timeline.videoLength,
+        keptParts: timeline.parts,
+        frames: frames,
+      ),
+      tools: [for (final tool in handler.tools) tool.toJson()],
+      runTools: (calls) => handler.run(timeline, calls),
     );
-    if (ref.mounted) editor.applyTrim(suggestion.start, suggestion.end);
+    if (ref.mounted) editor.apply(edited);
   }
 
-  List<TimedFrame> _timedFrames(Duration videoLength) {
-    final frames =
-        ref
-            .read(
-              timelineFramesProvider((
-                videoPath: videoPath,
-                videoLength: videoLength,
-              )),
-            )
-            .value ??
-        const [];
-    final times = frameTimes(
-      videoLength,
-      AppConfig.instance.timelineFrameCount,
-    );
-    return [
-      for (final (index, frame) in frames.indexed)
-        if (frame != null) (time: times[index], jpeg: frame),
-    ];
+  Future<List<TimedFrame>> _readFrames(Duration videoLength) async {
+    final frames = <TimedFrame>[];
+    for (final time in frameTimes(videoLength, aiFrameCount(videoLength))) {
+      if (!ref.mounted) break;
+      final jpeg = await readFrame(videoPath, time);
+      if (jpeg != null) frames.add(TimedFrame(time: time, jpeg: jpeg));
+    }
+    return frames;
   }
 }
+
+int aiFrameCount(Duration videoLength) =>
+    (videoLength.inMilliseconds /
+            EditorConstants.aiFrameInterval.inMilliseconds)
+        .ceil()
+        .clamp(1, EditorConstants.aiFrameLimit);

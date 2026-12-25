@@ -4,13 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
 import '../../providers/providers.dart';
-import '../app_text_field.dart';
-import '../bottom_glow.dart';
-import '../focus_blur.dart';
-import '../press_scale.dart';
+import '../../widgets/widgets.dart';
 import 'login_constants.dart';
 
-/// Asks only for a name. The router moves on when the user is saved.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -96,11 +92,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _continueButton() {
     return ValueListenableBuilder(
       valueListenable: _nameField,
-      builder: (context, name, _) => PressScale(
-        child: FilledButton(
-          onPressed: name.text.trim().isEmpty ? null : _logIn,
-          child: const Text('Continue'),
-        ),
+      builder: (context, name, _) => AppButton.wide(
+        label: 'Continue',
+        onTap: name.text.trim().isEmpty ? null : _logIn,
       ),
     );
   }

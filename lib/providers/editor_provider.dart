@@ -6,10 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
 import '../config/app_config.dart';
+import '../models/models.dart';
 import '../storage/preference_utils.dart';
 import 'app_lifecycle_provider.dart';
 import 'editor_constants.dart';
-import 'trim_range.dart';
 
 final editorControllerProvider = AsyncNotifierProvider.autoDispose
     .family<EditorController, EditorState, String>(
@@ -22,34 +22,17 @@ class VideoTooLongException implements Exception {
   const VideoTooLongException();
 }
 
-@immutable
-class EditorState {
-  const EditorState({
-    required this.video,
-    required this.trim,
-    this.isFinished = false,
-  });
-
-  final VideoPlayerController video;
-  final TrimRange trim;
-  final bool isFinished;
-
-  EditorState copyWith({TrimRange? trim, bool? isFinished}) => EditorState(
-    video: video,
-    trim: trim ?? this.trim,
-    isFinished: isFinished ?? this.isFinished,
-  );
-}
-
 class EditorController extends AsyncNotifier<EditorState> {
   EditorController(this.videoPath);
 
   final String videoPath;
 
-  bool _isDragging = false;
+  Timeline? _beforeDrag;
   bool _isSeeking = false;
   bool _shouldPlayOnReturn = false;
   Duration? _nextSeek;
+
+  bool get _isDragging => _beforeDrag != null;
 
   @override
   Future<EditorState> build() async {
@@ -68,45 +51,75 @@ class EditorController extends AsyncNotifier<EditorState> {
       await video.setLooping(true);
     }
     if (ref.mounted) {
-      video.addListener(_keepInsideTrim);
+      video.addListener(_skipRemovedParts);
       _playWhenVisible(video);
     }
     return EditorState(
       video: video,
-      trim: TrimRange.full(videoLength, minLength: config.minTrimLength),
+      timeline: Timeline.full(videoLength, minLength: config.minTrimLength),
     );
   }
 
   void startDrag() {
-    _isDragging = true;
-    unawaited(state.requireValue.video.pause());
+    final current = state.requireValue;
+    _beforeDrag = current.timeline;
+    unawaited(current.video.pause());
   }
 
   void moveStart(Duration position) {
-    final trim = state.requireValue.trim.withStart(position);
-    _updateTrim(trim, previewAt: trim.start);
+    final timeline = state.requireValue.timeline.withStart(position);
+    _show(timeline, previewAt: timeline.start);
   }
 
   void moveEnd(Duration position) {
-    final trim = state.requireValue.trim.withEnd(position);
-    _updateTrim(trim, previewAt: trim.end);
+    final timeline = state.requireValue.timeline.withEnd(position);
+    _show(timeline, previewAt: timeline.end);
   }
 
   Future<void> endDrag() async {
+    final beforeDrag = _beforeDrag;
+    if (beforeDrag != null) _addUndoStep(beforeDrag);
     final current = state.requireValue;
-    await _seekTo(current.trim.start);
+    await _seekTo(current.timeline.start);
     if (!ref.mounted) return;
-    _isDragging = false;
+    _beforeDrag = null;
     _playWhenVisible(current.video);
   }
 
-  /// Ignored if the user is dragging or already finished.
-  void applyTrim(Duration start, Duration end) {
+  void apply(Timeline timeline) {
     final current = state.requireValue;
     if (_isDragging || current.isFinished) return;
-    final trim = current.trim.withRange(start, end);
-    _updateTrim(trim, previewAt: trim.start);
+    _show(timeline, previewAt: timeline.start);
+    _addUndoStep(current.timeline);
     _playWhenVisible(current.video);
+  }
+
+  void undo() {
+    final current = state.requireValue;
+    if (_isDragging || !current.canUndo) return;
+    final steps = [...current.undoSteps];
+    final timeline = steps.removeLast();
+    _show(timeline, previewAt: timeline.start);
+    state = AsyncData(
+      state.requireValue.copyWith(
+        undoSteps: steps,
+        redoSteps: [...current.redoSteps, current.timeline],
+      ),
+    );
+  }
+
+  void redo() {
+    final current = state.requireValue;
+    if (_isDragging || !current.canRedo) return;
+    final steps = [...current.redoSteps];
+    final timeline = steps.removeLast();
+    _show(timeline, previewAt: timeline.start);
+    state = AsyncData(
+      state.requireValue.copyWith(
+        undoSteps: [...current.undoSteps, current.timeline],
+        redoSteps: steps,
+      ),
+    );
   }
 
   void pause() => unawaited(state.requireValue.video.pause());
@@ -122,8 +135,19 @@ class EditorController extends AsyncNotifier<EditorState> {
     state = AsyncData(state.requireValue.copyWith(isFinished: true));
   }
 
-  void _updateTrim(TrimRange trim, {required Duration previewAt}) {
-    state = AsyncData(state.requireValue.copyWith(trim: trim));
+  void _addUndoStep(Timeline before) {
+    final current = state.requireValue;
+    if (before == current.timeline) return;
+    state = AsyncData(
+      current.copyWith(
+        undoSteps: [...current.undoSteps, before],
+        redoSteps: const [],
+      ),
+    );
+  }
+
+  void _show(Timeline timeline, {required Duration previewAt}) {
+    state = AsyncData(state.requireValue.copyWith(timeline: timeline));
     unawaited(_seekTo(previewAt));
   }
 
@@ -146,15 +170,15 @@ class EditorController extends AsyncNotifier<EditorState> {
     if (isVisible) unawaited(video.play());
   }
 
-  void _keepInsideTrim() {
+  void _skipRemovedParts() {
     final current = state.value;
     if (current == null || _isDragging || _isSeeking) return;
 
-    final position = current.video.value.position;
-    final isOutside =
-        position >= current.trim.end ||
-        position < current.trim.start - EditorConstants.seekTolerance;
-    if (isOutside) unawaited(_seekTo(current.trim.start));
+    final target = current.timeline.jumpFrom(
+      current.video.value.position,
+      tolerance: EditorConstants.seekTolerance,
+    );
+    if (target != null) unawaited(_seekTo(target));
   }
 
   /// Runs one seek at a time and skips to the newest position, so a fast drag

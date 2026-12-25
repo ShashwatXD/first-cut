@@ -1,12 +1,7 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
+import '../../models/models.dart';
 import '../api_exception.dart';
 import 'llm_constants.dart';
 import 'llm_service.dart';
-
-typedef TimedFrame = ({Duration time, Uint8List jpeg});
-typedef TrimSuggestion = ({Duration start, Duration end});
 
 class LlmRepo {
   const LlmRepo(this._service, {required this.model});
@@ -14,79 +9,59 @@ class LlmRepo {
   final LlmService _service;
   final String model;
 
-  Future<TrimSuggestion> suggestTrim({
+  Future<T> requestEdit<T>({
     required String apiKey,
-    required String request,
-    required Duration videoLength,
-    required List<TimedFrame> frames,
+    required EditRequest request,
+    required List<Map<String, Object>> tools,
+    required T Function(List<ToolCall> calls) runTools,
   }) async {
-    final response = await _service.generate(
-      apiKey: apiKey,
-      body: {
-        'model': model,
-        'store': false,
-        'system_instruction': LlmConstants.trimInstruction,
-        'input': [
-          _text('Video length: ${_toSeconds(videoLength)}'),
-          for (final frame in frames) ...[
-            _text('Frame at ${_toSeconds(frame.time)}'),
-            {
-              'type': 'image',
-              'mime_type': 'image/jpeg',
-              'data': base64Encode(frame.jpeg),
-            },
-          ],
-          _text('Request: $request'),
-        ],
-        'response_format': {
-          'type': 'text',
-          'mime_type': 'application/json',
-          'schema': LlmConstants.trimAnswerSchema,
+    final conversation = <Map<String, dynamic>>[request.toJson()];
+
+    for (var attempt = 0; attempt < LlmConstants.maxAttempts; attempt++) {
+      final response = await _service.generate(
+        apiKey: apiKey,
+        body: {
+          'model': model,
+          'store': false,
+          'system_instruction': LlmConstants.editInstruction,
+          'input': conversation,
+          'tools': tools,
         },
-      },
-    );
-    return _parseSuggestion(response);
+      );
+      final steps = _readSteps(response);
+      final calls = _readToolCalls(steps);
+      if (calls.isEmpty) throw const ApiException(ApiFailure.noMatch);
+
+      try {
+        return runTools(calls);
+      } on ToolCallException catch (error) {
+        conversation.addAll([
+          ...steps,
+          for (final call in calls)
+            call.toResultJson('Nothing was changed. ${error.reason}'),
+        ]);
+      }
+    }
+    throw const ApiException(ApiFailure.badResponse);
   }
 
-  TrimSuggestion _parseSuggestion(Map<String, dynamic> response) {
-    final bool isFound;
-    final TrimSuggestion suggestion;
+  List<Map<String, dynamic>> _readSteps(Map<String, dynamic> response) {
+    final steps = response['steps'];
+    if (steps is! List || steps.isEmpty) {
+      throw const ApiException(ApiFailure.badResponse);
+    }
+    return steps.cast<Map<String, dynamic>>();
+  }
+
+  List<ToolCall> _readToolCalls(List<Map<String, dynamic>> steps) {
     try {
-      final answer = jsonDecode(_outputText(response)) as Map<String, dynamic>;
-      isFound = answer['found'] as bool;
-      suggestion = (
-        start: _fromSeconds(answer['start_seconds'] as num),
-        end: _fromSeconds(answer['end_seconds'] as num),
-      );
+      return [
+        for (final step in steps)
+          if (step['type'] == LlmConstants.toolCallStep)
+            ToolCall.fromJson(step),
+      ];
     } on Object {
       throw const ApiException(ApiFailure.badResponse);
     }
-
-    if (!isFound) throw const ApiException(ApiFailure.noMatch);
-    if (suggestion.end <= suggestion.start) {
-      throw const ApiException(ApiFailure.badResponse);
-    }
-    return suggestion;
   }
-
-  String _outputText(Map<String, dynamic> response) {
-    final steps = (response['steps'] as List).cast<Map<String, dynamic>>();
-    final output = steps.lastWhere((step) => step['type'] == 'model_output');
-    return (output['content'] as List)
-        .cast<Map<String, dynamic>>()
-        .where((content) => content['type'] == 'text')
-        .map((content) => content['text'] as String)
-        .join();
-  }
-
-  static Map<String, String> _text(String text) => {
-    'type': 'text',
-    'text': text,
-  };
-
-  static String _toSeconds(Duration duration) =>
-      '${(duration.inMilliseconds / 1000).toStringAsFixed(2)}s';
-
-  static Duration _fromSeconds(num seconds) =>
-      Duration(milliseconds: (seconds * 1000).round());
 }

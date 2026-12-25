@@ -23,7 +23,7 @@ class _FakeEditor extends EditorController {
   @override
   Future<EditorState> build() async => EditorState(
     video: VideoPlayerController.asset('unused'),
-    trim: TrimRange.full(
+    timeline: Timeline.full(
       const Duration(seconds: 10),
       minLength: const Duration(seconds: 1),
     ),
@@ -37,14 +37,14 @@ class _FakeEditor extends EditorController {
 
   @override
   void moveStart(Duration position) =>
-      _setTrim(state.requireValue.trim.withStart(position));
+      _setTrim(state.requireValue.timeline.withStart(position));
 
   @override
   void moveEnd(Duration position) =>
-      _setTrim(state.requireValue.trim.withEnd(position));
+      _setTrim(state.requireValue.timeline.withEnd(position));
 
-  void _setTrim(TrimRange trim) =>
-      state = AsyncData(state.requireValue.copyWith(trim: trim));
+  void _setTrim(Timeline trim) =>
+      state = AsyncData(state.requireValue.copyWith(timeline: trim));
 }
 
 class _FakeSuggestion extends TrimSuggestionController {

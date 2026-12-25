@@ -26,10 +26,9 @@ class TrimTimeline extends StatefulWidget {
   });
 
   final VideoPlayerController video;
-  final TrimRange trim;
+  final Timeline trim;
   final List<Uint8List?> frames;
 
-  /// Turning this on plays the cut and stops further trimming.
   final bool isCut;
   final VoidCallback onDragStart;
   final ValueChanged<Duration> onStartMoved;
@@ -48,13 +47,12 @@ class _TrimTimelineState extends State<TrimTimeline>
     value: widget.isCut ? 1 : 0,
   );
 
-  /// Moves the handles when something other than a finger changes the trim.
   late final AnimationController _slide = AnimationController(
     vsync: this,
     duration: AppMotion.cut,
     value: 1,
   );
-  late TrimRange _slideFrom = widget.trim;
+  late Timeline _slideFrom = widget.trim;
   _Handle? _activeHandle;
   double _grabOffset = 0;
   bool _isAtLimit = false;
@@ -136,7 +134,6 @@ class _TrimTimelineState extends State<TrimTimeline>
 
   @override
   Widget build(BuildContext context) {
-    // The handles sit outside the kept part, so they never cover its frames.
     const inset = AppSizes.trimHandleWidth;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -263,7 +260,6 @@ class _TrimTimelineState extends State<TrimTimeline>
   }
 }
 
-/// Shows the part of the strip that falls inside [width].
 class _FrameStrip extends StatelessWidget {
   const _FrameStrip({
     required this.frames,
@@ -274,7 +270,6 @@ class _FrameStrip extends StatelessWidget {
 
   final List<Uint8List?> frames;
 
-  /// Where the full strip starts. Negative when its start is out of view.
   final double left;
   final double stripWidth;
   final double width;
@@ -318,7 +313,6 @@ class _FrameStrip extends StatelessWidget {
   Widget? _frameAt(int index) {
     final bytes = index < frames.length ? frames[index] : null;
     if (bytes == null) return null;
-    // A frame wider than its picture repeats it instead of zooming in.
     return Image.memory(
       bytes,
       fit: BoxFit.fitHeight,

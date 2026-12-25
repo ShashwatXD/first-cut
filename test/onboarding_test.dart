@@ -1,3 +1,4 @@
+import 'package:first_cut/features/onboarding/question_view.dart';
 import 'package:first_cut/app.dart';
 import 'package:first_cut/design/design.dart';
 import 'package:first_cut/providers/providers.dart';
@@ -7,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'open_settings.dart';
 
 Future<void> _openApp(WidgetTester tester) async {
   await tester.pumpWidget(
@@ -23,9 +26,10 @@ Future<void> _logIn(WidgetTester tester) async {
 }
 
 Future<void> _tap(WidgetTester tester, String text) async {
-  await tester.ensureVisible(find.text(text));
+  final target = find.text(text).first;
+  await tester.ensureVisible(target);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(text));
+  await tester.tap(target);
   await tester.pumpAndSettle();
 }
 
@@ -40,7 +44,7 @@ Future<void> _answerAll(WidgetTester tester) async {
   await _tap(tester, 'Claude');
   await _pass(tester, AppMotion.answerHold);
   await _tap(tester, 'Student');
-  await _tap(tester, 'Continue');
+  await _pass(tester, AppMotion.answerHold);
   await _tap(tester, 'Vlog');
   await _tap(tester, 'Get started');
 }
@@ -89,8 +93,7 @@ void main() {
     await _logIn(tester);
     await _answerAll(tester);
 
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     await _tap(tester, 'Account');
     await _tap(tester, 'Log out');
     expect(find.text('What should\nwe call you?'), findsOneWidget);
@@ -113,6 +116,12 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('How did you\nhear about us?'), findsOneWidget);
+    final line = tester.widget<AnswerLine>(find.byType(AnswerLine));
+    expect(line.isRunning, isFalse);
+
+    await _tap(tester, 'Friend');
+    await _pass(tester, AppMotion.answerHold);
+    expect(find.text('What best\ndescribes you?'), findsOneWidget);
   });
 
   testWidgets('login needs a name', (tester) async {

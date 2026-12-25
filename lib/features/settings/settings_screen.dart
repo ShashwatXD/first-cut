@@ -10,23 +10,18 @@ import 'usage_section.dart';
 typedef _SettingsTab = ({String label, IconData icon, Widget section});
 
 const List<_SettingsTab> _tabs = [
-  (label: 'Profile', icon: Icons.person_outline, section: ProfileSection()),
-  (label: 'Account', icon: Icons.key_outlined, section: AccountSection()),
+  (label: 'Profile', icon: AppIcons.person, section: ProfileSection()),
+  (label: 'Account', icon: AppIcons.key, section: AccountSection()),
   (
     label: 'Notifications',
-    icon: Icons.notifications_none,
+    icon: AppIcons.notifications,
     section: NotificationsSection(),
   ),
-  (label: 'Usage', icon: Icons.bar_chart, section: UsageSection()),
-  (
-    label: 'Billing',
-    icon: Icons.credit_card_outlined,
-    section: BillingSection(),
-  ),
-  (label: 'Team', icon: Icons.people_outline, section: TeamSection()),
+  (label: 'Usage', icon: AppIcons.usage, section: UsageSection()),
+  (label: 'Billing', icon: AppIcons.billing, section: BillingSection()),
+  (label: 'Team', icon: AppIcons.people, section: TeamSection()),
 ];
 
-/// The highlight follows a tap or a swipe between the sections.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 

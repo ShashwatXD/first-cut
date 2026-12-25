@@ -31,24 +31,20 @@ Add a line here only after the owner approves it.
 
 | Date | Decision | Why |
 |---|---|---|
-| 2026-12-25 | Name is First Cut | Owner's choice |
-| 2026-12-25 | Function and UI work are done by separate agents | Owner's choice |
-| 2026-12-25 | All design constants live in `lib/design`, and nowhere else | One source of truth |
-| 2026-12-25 | All other constants live in a `*_constants.dart` file in the same folder as the code that uses them | Easy to find, no loose constants inside classes |
-| 2026-12-25 | go_router, kept in `lib/navigation` | Owner's choice |
-| 2026-12-25 | SharedPreferences for storage | Owner's choice |
-| 2026-12-25 | `dev_config.json` is injected at build time and read through the `AppConfig` singleton | One place for dev values |
-| 2026-12-25 | Riverpod for state | Owner's choice |
-| 2026-12-25 | All state lives in `lib/providers`. Screens import only `providers.dart` | One separate layer, one import |
-| 2026-12-25 | `appLifecycleProvider` is the only app lifecycle listener | Owner asked for one manager |
+| 2026-12-25 | UI is built from `lib/design` and `lib/widgets`. Screens import `widgets.dart` | Reuse before adding |
+| 2026-12-25 | Other constants live in a `*_constants.dart` file beside the code that uses them | Easy to find |
+| 2026-12-25 | Riverpod for state, all in `lib/providers`. Screens import only `providers.dart` | One separate layer |
+| 2026-12-25 | `appLifecycleProvider` is the only app lifecycle listener | One manager |
+| 2026-12-25 | go_router in `lib/navigation`, SharedPreferences for storage | Owner's choice |
+| 2026-12-25 | `dev_config.json` is injected at build time and read through `AppConfig` | One place for dev values |
 | 2026-12-25 | `lib/api/llm` (Gemini) and `lib/api/backend` stay separate and share only `ApiClient`. A service sends, a repo builds requests and reads answers | Owner's choice |
 | 2026-12-25 | The user adds the Gemini key in Settings, saved with `flutter_secure_storage` | The key is never in the code or `dev_config.json` |
-| 2026-12-25 | Gemini gets timeline frames and a text request, and returns a start and end time | Cheaper and faster than sending the video |
-| 2026-12-25 | `http` for network calls | Small, and enough for one API |
-| 2026-12-25 | `image_picker` and `video_player` for video | Owner's choice |
-| 2026-12-25 | `video_thumbnail` for timeline frames | Faster for the MVP, can be replaced later |
-| 2026-12-25 | Login asks only for a name, saved with the onboarding answers in SharedPreferences. Every login shows the onboarding | No server or package needed |
-| 2026-12-25 | Onboarding asks three questions, without solo or team | First Cut has no team feature |
+| 2026-12-25 | All data types that more than one layer uses live in `lib/models`. They hold no icons, colours or widgets | Owner's choice, easy to find |
+| 2026-12-25 | `Timeline.keepParts` in `lib/models` is the one function behind every edit. The UI and the AI tools both use it, and `EditorController.apply` shows the result | One source of truth, one undo history |
+| 2026-12-25 | Gemini edits only through the tools in `lib/tools`. A tool calls a `Timeline` function and holds no editing rules | A new edit needs one function and one tool |
+| 2026-12-25 | Gemini gets one frame per second, at most 60, and a text request | Cheaper than sending the video, and short moments are not missed |
+| 2026-12-25 | Login asks only for a name, and every login shows the onboarding | No server needed |
+| 2026-12-25 | The home screen has a side menu. A row without a feature says "Coming soon" | Owner's choice, features come later |
 
 ## Flutter rules
 

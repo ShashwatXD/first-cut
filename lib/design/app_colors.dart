@@ -6,6 +6,11 @@ abstract final class AppColors {
   static const surface = Color(0xFF202020);
   static const cardTop = Color(0xFF262626);
   static const cardBottom = Color(0xFF1D1D1D);
+  static const cardFill = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [cardTop, cardBottom],
+  );
   static const cardOutline = Color(0xFF383838);
   static const chip = Color(0xFF242527);
   static const chipPicked = Color(0xFF3A3B3E);
@@ -22,7 +27,6 @@ abstract final class AppColors {
   static const onSelection = Color(0xFF141414);
   static const limit = Color(0xFFEB4747);
 
-  /// Like [limit], but light enough to read as text.
   static const danger = Color(0xFFF47C7C);
   static const loaderRing = Color(0x1FFFFFFF);
   static const textPrimary = Color(0xFFF5F5F5);
@@ -32,7 +36,6 @@ abstract final class AppColors {
   static const modalFrame = Color(0xFF171717);
   static const modalBarrier = Color(0xB3000000);
 
-  /// Signs of the sites a reference can come from.
   static const youTube = [Color(0xFFE8303B), Color(0xFFE8303B)];
   static const tikTok = [Color(0xFF000000), Color(0xFF000000)];
   static const instagram = [Color(0xFF6A3BE4), Color(0xFFF2934B)];
