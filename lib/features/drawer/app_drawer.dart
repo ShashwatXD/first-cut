@@ -10,6 +10,7 @@ import '../../widgets/widgets.dart';
 import 'account_menu.dart';
 import 'drawer_constants.dart';
 import 'drawer_tile.dart';
+import 'projects_section.dart';
 
 class AppDrawer extends ConsumerWidget {
   const AppDrawer({super.key});
@@ -18,6 +19,11 @@ class AppDrawer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(userProvider);
     void close() => Scaffold.of(context).closeDrawer();
+    void openChat(Chat chat) {
+      close();
+      context.push(AppRoutes.editorFor(chat.videoPath));
+    }
+
     void onAccountAction(AccountAction action) {
       close();
       switch (action) {
@@ -51,20 +57,12 @@ class AppDrawer extends ConsumerWidget {
                       isPicked: true,
                       onTap: close,
                     ),
-                    const _DrawerRow(
-                      item: DrawerConstants.projects,
-                      isFaint: true,
-                    ),
+                    ProjectsSection(onOpenChat: openChat),
                     const Divider(color: AppColors.outline),
-                    for (final item in DrawerConstants.library)
-                      _DrawerRow(
-                        item: item,
-                        isFaint: item == DrawerConstants.assetLibrary,
-                      ),
+                    const _DrawerRow(item: DrawerConstants.skills),
                     const Spacer(),
                     const SizedBox(height: AppSpacing.large),
                     const _DrawerRow(item: DrawerConstants.connectors),
-                    const _DrawerRow(item: DrawerConstants.upgrade),
                     const _DrawerRow(item: DrawerConstants.help),
                     if (user != null)
                       AccountTile(user: user, onAction: onAccountAction),
@@ -142,17 +140,11 @@ class _WorkspaceRow extends StatelessWidget {
 }
 
 class _DrawerRow extends StatelessWidget {
-  const _DrawerRow({
-    required this.item,
-    this.isPicked,
-    this.isFaint = false,
-    this.onTap,
-  });
+  const _DrawerRow({required this.item, this.isPicked, this.onTap});
 
   final DrawerItem item;
 
   final bool? isPicked;
-  final bool isFaint;
   final VoidCallback? onTap;
 
   @override
@@ -163,7 +155,6 @@ class _DrawerRow extends StatelessWidget {
       label: item.label,
       isPicked: isPicked,
       isLit: isLit,
-      isFaint: isFaint,
       hasBackground: isLit,
       onTap: onTap ?? () => showComingSoon(context),
     );

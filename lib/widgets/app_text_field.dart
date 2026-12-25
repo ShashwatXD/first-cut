@@ -54,7 +54,8 @@ class AppTextField extends StatelessWidget {
         filled: true,
         fillColor: AppColors.field,
         enabledBorder: _border(AppColors.cardOutline),
-        focusedBorder: _border(AppColors.textSecondary),
+        // The cursor shows the focus, so the outline stays the same.
+        focusedBorder: _border(AppColors.cardOutline),
         errorBorder: _border(AppColors.danger),
         focusedErrorBorder: _border(AppColors.danger),
       ),

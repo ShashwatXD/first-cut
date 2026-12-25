@@ -11,6 +11,11 @@ class TimeRange {
     : start = _fromSeconds(json[TimeRangeConstants.startSeconds] as num),
       end = _fromSeconds(json[TimeRangeConstants.endSeconds] as num);
 
+  Map<String, Object> toJson() => {
+    TimeRangeConstants.startSeconds: start.inMilliseconds / 1000,
+    TimeRangeConstants.endSeconds: end.inMilliseconds / 1000,
+  };
+
   final Duration start;
   final Duration end;
 
@@ -26,6 +31,10 @@ class TimeRange {
   @override
   String toString() => 'TimeRange($start to $end)';
 
-  static Duration _fromSeconds(num seconds) =>
-      Duration(milliseconds: (seconds * 1000).round());
+  static Duration _fromSeconds(num seconds) {
+    if (!seconds.isFinite || seconds.abs() > TimeRangeConstants.maxSeconds) {
+      throw FormatException('Not a time in a video', seconds);
+    }
+    return Duration(milliseconds: (seconds * 1000).round());
+  }
 }

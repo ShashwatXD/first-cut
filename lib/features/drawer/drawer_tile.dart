@@ -12,7 +12,6 @@ class DrawerTile extends StatelessWidget {
     this.trailing,
     this.isPicked,
     this.isLit = false,
-    this.isFaint = false,
     this.hasBackground = false,
   });
 
@@ -23,7 +22,6 @@ class DrawerTile extends StatelessWidget {
     required this.onTap,
     this.isPicked,
     this.isLit = false,
-    this.isFaint = false,
     this.hasBackground = false,
   }) : leading = Icon(
          icon,
@@ -39,7 +37,6 @@ class DrawerTile extends StatelessWidget {
 
   final bool? isPicked;
   final bool isLit;
-  final bool isFaint;
   final bool hasBackground;
 
   static Color _colorOf({required bool isLit}) =>
@@ -50,35 +47,32 @@ class DrawerTile extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       isPicked: isPicked,
-      child: Opacity(
-        opacity: isFaint ? AppMotion.waitingOpacity : 1,
-        child: Container(
-          height: AppSizes.drawerRowHeight,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
-          decoration: BoxDecoration(
-            color: hasBackground ? AppColors.field : null,
-            borderRadius: BorderRadius.circular(AppSizes.radius),
-          ),
-          child: Row(
-            spacing: AppSpacing.medium,
-            children: [
-              SizedBox(
-                width: AppSizes.drawerAvatar,
-                child: Center(child: leading),
-              ),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.label.copyWith(
-                    color: _colorOf(isLit: isLit),
-                  ),
+      child: Container(
+        height: AppSizes.drawerRowHeight,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
+        decoration: BoxDecoration(
+          color: hasBackground ? AppColors.field : null,
+          borderRadius: BorderRadius.circular(AppSizes.radius),
+        ),
+        child: Row(
+          spacing: AppSpacing.medium,
+          children: [
+            SizedBox(
+              width: AppSizes.drawerAvatar,
+              child: Center(child: leading),
+            ),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.label.copyWith(
+                  color: _colorOf(isLit: isLit),
                 ),
               ),
-              ?trailing,
-            ],
-          ),
+            ),
+            ?trailing,
+          ],
         ),
       ),
     );

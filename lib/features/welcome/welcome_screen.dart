@@ -36,6 +36,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
   final _promptField = TextEditingController();
   late final Timer _breathTimer;
   int _breath = 0;
+  String? _videoPath;
   VideoReference? _reference;
   bool _isPicking = false;
   late VideoKind? _videoKind = ref.read(userProvider)?.videoKind;
@@ -76,7 +77,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     try {
       final videoPath = await ref.read(videoPickerProvider).pickFromGallery();
       if (!mounted || videoPath == null) return;
-      unawaited(_openEditor(videoPath));
+      HapticFeedback.selectionClick();
+      setState(() => _videoPath = videoPath);
     } on PlatformException {
       if (!mounted) return;
       showMessage(context, FeedbackConstants.galleryFailed);
@@ -93,7 +95,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     );
     if (!mounted) return;
     _promptField.clear();
-    setState(() => _reference = null);
+    setState(() {
+      _videoPath = null;
+      _reference = null;
+    });
     _leaving.reverse();
   }
 
@@ -179,7 +184,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
             onReferenceChanged: (reference) =>
                 setState(() => _reference = reference),
             isPicking: _isPicking,
+            videoPath: _videoPath,
             onPick: _pickVideo,
+            onRemoveVideo: () => setState(() => _videoPath = null),
+            onOpenVideo: _openEditor,
           ),
         ),
         const SizedBox(height: AppSpacing.small),

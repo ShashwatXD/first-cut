@@ -3,9 +3,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
+import '../../providers/providers.dart';
 import '../../widgets/widgets.dart';
-
-enum PromptPhase { reading, finding, done }
 
 class PromptBubble extends StatelessWidget {
   const PromptBubble({super.key, required this.prompt, required this.from});
@@ -66,22 +65,14 @@ class PromptBubble extends StatelessWidget {
 }
 
 class PromptSteps extends StatelessWidget {
-  const PromptSteps({
-    super.key,
-    required this.phase,
-    required this.readFrames,
-    required this.totalFrames,
-    required this.result,
-  });
+  const PromptSteps({super.key, required this.status, required this.result});
 
-  final PromptPhase phase;
-  final int readFrames;
-  final int totalFrames;
-
+  final PromptStatus status;
   final String result;
 
   @override
   Widget build(BuildContext context) {
+    final PromptStatus(:phase, :readFrames, :totalFrames) = status;
     final isReading = phase == PromptPhase.reading;
     final isDone = phase == PromptPhase.done;
     return ColoredBox(
@@ -102,7 +93,9 @@ class PromptSteps extends StatelessWidget {
                   icon: AppIcons.film,
                   title: 'Footage',
                   detail: isReading
-                      ? 'Reading frame ${readFrames + 1} of $totalFrames'
+                      ? totalFrames == 0
+                            ? 'Opening your video'
+                            : 'Reading frame ${readFrames + 1} of $totalFrames'
                       : 'Read $totalFrames frames',
                   isDone: !isReading,
                 ),
@@ -110,15 +103,18 @@ class PromptSteps extends StatelessWidget {
                   _Step(
                     icon: AppIcons.search,
                     title: 'Request',
-                    detail: isDone
-                        ? 'Found the part you described'
-                        : 'Finding the part you described',
+                    detail: switch (phase) {
+                      PromptPhase.done => 'Found what you described',
+                      PromptPhase.fixing =>
+                        'That cut did not fit, trying again',
+                      _ => 'Finding what you described',
+                    },
                     isDone: isDone,
                   ),
                 if (isDone)
                   _Step(
                     icon: AppIcons.scissors,
-                    title: 'Trim',
+                    title: 'Cut',
                     detail: result,
                     isDone: true,
                   ),

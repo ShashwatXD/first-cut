@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
 import '../../providers/providers.dart';
 import '../../widgets/widgets.dart';
+import 'improve_prompt_button.dart';
 import 'reference_icon.dart';
 
-class ComposerToolbar extends StatelessWidget {
+class ComposerToolbar extends ConsumerWidget {
   const ComposerToolbar({
     super.key,
     required this.reference,
-    required this.hasPrompt,
+    required this.field,
+    required this.canSend,
     required this.isPicking,
     required this.onAddReference,
     required this.onRemoveReference,
@@ -17,42 +20,51 @@ class ComposerToolbar extends StatelessWidget {
   });
 
   final VideoReference? reference;
-  final bool hasPrompt;
+  final TextEditingController field;
+  final bool canSend;
   final bool isPicking;
   final VoidCallback onAddReference;
   final VoidCallback onRemoveReference;
   final VoidCallback onSend;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final reference = this.reference;
     return Row(
       spacing: AppSpacing.small,
       children: [
         Expanded(
-          child: AnimatedSwitcher(
-            duration: AppMotion.of(context, AppMotion.standard),
-            layoutBuilder: (current, previous) => Stack(
-              alignment: Alignment.centerLeft,
-              children: [...previous, ?current],
-            ),
-            child: reference == null
-                ? _AddReference(onTap: onAddReference)
-                : _ReferenceChip(
-                    reference: reference,
-                    onRemove: onRemoveReference,
+          child: Row(
+            spacing: reference == null ? AppSpacing.medium : AppSpacing.tiny,
+            children: [
+              Flexible(
+                child: AnimatedSwitcher(
+                  duration: AppMotion.of(context, AppMotion.standard),
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [...previous, ?current],
                   ),
+                  child: reference == null
+                      ? _AddReference(onTap: onAddReference)
+                      : _ReferenceChip(
+                          reference: reference,
+                          onRemove: onRemoveReference,
+                        ),
+                ),
+              ),
+              ResolutionButton(
+                resolution: ref.watch(outputResolutionProvider),
+                onChanged: ref.read(outputResolutionProvider.notifier).choose,
+                // Leaves more room for the name of the reference.
+                hasIcon: reference == null,
+              ),
+            ],
           ),
         ),
-        SquareIconButton(
-          icon: AppIcons.sparkle,
-          label: 'Improve prompt',
-          isLit: hasPrompt,
-          onTap: () => showComingSoon(context),
-        ),
+        ImprovePromptButton(field: field),
         SquareIconButton.send(
           isWorking: isPicking,
-          onTap: hasPrompt || reference != null ? onSend : null,
+          onTap: canSend ? onSend : null,
         ),
       ],
     );
@@ -79,7 +91,14 @@ class _AddReference extends StatelessWidget {
               size: AppSizes.smallIcon,
               color: AppColors.textSecondary,
             ),
-            Flexible(child: Text('Add reference', style: AppTypography.time)),
+            Flexible(
+              child: Text(
+                'Add reference',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.time,
+              ),
+            ),
           ],
         ),
       ),

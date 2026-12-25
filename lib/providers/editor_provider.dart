@@ -9,7 +9,9 @@ import '../config/app_config.dart';
 import '../models/models.dart';
 import '../storage/preference_utils.dart';
 import 'app_lifecycle_provider.dart';
+import 'chats_provider.dart';
 import 'editor_constants.dart';
+import 'output_resolution_provider.dart';
 
 final editorControllerProvider = AsyncNotifierProvider.autoDispose
     .family<EditorController, EditorState, String>(
@@ -27,7 +29,7 @@ class EditorController extends AsyncNotifier<EditorState> {
 
   final String videoPath;
 
-  Timeline? _beforeDrag;
+  VideoEdit? _beforeDrag;
   bool _isSeeking = false;
   bool _shouldPlayOnReturn = false;
   Duration? _nextSeek;
@@ -56,24 +58,36 @@ class EditorController extends AsyncNotifier<EditorState> {
     }
     return EditorState(
       video: video,
-      timeline: Timeline.full(videoLength, minLength: config.minTrimLength),
+      edit: _firstEdit(
+        Timeline.full(videoLength, minLength: config.minTrimLength),
+      ),
+    );
+  }
+
+  VideoEdit _firstEdit(Timeline full) {
+    final chat = ref.read(chatsProvider.notifier).find(videoPath);
+    return VideoEdit(
+      timeline: chat == null ? full : full.keepParts(chat.parts),
+      resolution: chat?.resolution ?? ref.read(outputResolutionProvider),
     );
   }
 
   void startDrag() {
     final current = state.requireValue;
-    _beforeDrag = current.timeline;
+    _beforeDrag = current.edit;
     unawaited(current.video.pause());
   }
 
   void moveStart(Duration position) {
-    final timeline = state.requireValue.timeline.withStart(position);
-    _show(timeline, previewAt: timeline.start);
+    final edit = state.requireValue.edit;
+    final timeline = edit.timeline.withStart(position);
+    _show(edit.copyWith(timeline: timeline), previewAt: timeline.start);
   }
 
   void moveEnd(Duration position) {
-    final timeline = state.requireValue.timeline.withEnd(position);
-    _show(timeline, previewAt: timeline.end);
+    final edit = state.requireValue.edit;
+    final timeline = edit.timeline.withEnd(position);
+    _show(edit.copyWith(timeline: timeline), previewAt: timeline.end);
   }
 
   Future<void> endDrag() async {
@@ -86,40 +100,43 @@ class EditorController extends AsyncNotifier<EditorState> {
     _playWhenVisible(current.video);
   }
 
-  void apply(Timeline timeline) {
+  void apply(VideoEdit edit) {
     final current = state.requireValue;
     if (_isDragging || current.isFinished) return;
-    _show(timeline, previewAt: timeline.start);
-    _addUndoStep(current.timeline);
-    _playWhenVisible(current.video);
+    _showStep(edit);
+    _addUndoStep(current.edit);
+    if (edit.timeline != current.timeline) _playWhenVisible(current.video);
   }
+
+  void setResolution(OutputResolution resolution) =>
+      apply(state.requireValue.edit.copyWith(resolution: resolution));
 
   void undo() {
     final current = state.requireValue;
     if (_isDragging || !current.canUndo) return;
     final steps = [...current.undoSteps];
-    final timeline = steps.removeLast();
-    _show(timeline, previewAt: timeline.start);
+    _showStep(steps.removeLast());
     state = AsyncData(
       state.requireValue.copyWith(
         undoSteps: steps,
-        redoSteps: [...current.redoSteps, current.timeline],
+        redoSteps: [...current.redoSteps, current.edit],
       ),
     );
+    _saveEdit();
   }
 
   void redo() {
     final current = state.requireValue;
     if (_isDragging || !current.canRedo) return;
     final steps = [...current.redoSteps];
-    final timeline = steps.removeLast();
-    _show(timeline, previewAt: timeline.start);
+    _showStep(steps.removeLast());
     state = AsyncData(
       state.requireValue.copyWith(
-        undoSteps: [...current.undoSteps, current.timeline],
+        undoSteps: [...current.undoSteps, current.edit],
         redoSteps: steps,
       ),
     );
+    _saveEdit();
   }
 
   void pause() => unawaited(state.requireValue.video.pause());
@@ -135,20 +152,30 @@ class EditorController extends AsyncNotifier<EditorState> {
     state = AsyncData(state.requireValue.copyWith(isFinished: true));
   }
 
-  void _addUndoStep(Timeline before) {
+  void _addUndoStep(VideoEdit before) {
     final current = state.requireValue;
-    if (before == current.timeline) return;
+    if (before == current.edit) return;
     state = AsyncData(
       current.copyWith(
         undoSteps: [...current.undoSteps, before],
         redoSteps: const [],
       ),
     );
+    _saveEdit();
   }
 
-  void _show(Timeline timeline, {required Duration previewAt}) {
-    state = AsyncData(state.requireValue.copyWith(timeline: timeline));
-    unawaited(_seekTo(previewAt));
+  void _saveEdit() => ref
+      .read(chatsProvider.notifier)
+      .updateEdit(videoPath, state.requireValue.edit);
+
+  void _showStep(VideoEdit edit) {
+    final isCutChanged = edit.timeline != state.requireValue.timeline;
+    _show(edit, previewAt: isCutChanged ? edit.timeline.start : null);
+  }
+
+  void _show(VideoEdit edit, {required Duration? previewAt}) {
+    state = AsyncData(state.requireValue.copyWith(edit: edit));
+    if (previewAt != null) unawaited(_seekTo(previewAt));
   }
 
   void _onLifecycleChange(AppLifecycleState? previous, AppLifecycleState next) {

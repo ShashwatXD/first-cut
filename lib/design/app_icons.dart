@@ -8,8 +8,8 @@ abstract final class AppIcons {
   static const add = IconData(0xe3d6, fontFamily: _family);
   static const back = IconData(0xe058, fontFamily: _family);
   static const billing = IconData(0xe1d2, fontFamily: _family);
-  static const brandKits = IconData(0xe5b8, fontFamily: _family);
   static const brush = IconData(0xe6f0, fontFamily: _family);
+  static const caretDown = IconData(0xe136, fontFamily: _family);
   static const chat = IconData(0xe168, fontFamily: _family);
   static const check = IconData(0xe182, fontFamily: _family);
   static const checkCircle = IconData(0xe184, fontFamily: _family);
@@ -17,12 +17,12 @@ abstract final class AppIcons {
   static const code = IconData(0xe1bc, fontFamily: _family);
   static const connectors = IconData(0xeb5a, fontFamily: _family);
   static const film = IconData(0xe8c2, fontFamily: _family);
+  static const frameInFrame = IconData(0xe64c, fontFamily: _family);
   static const graduate = IconData(0xe62c, fontFamily: _family);
   static const grid = IconData(0xe464, fontFamily: _family);
   static const help = IconData(0xe3e8, fontFamily: _family);
   static const home = IconData(0xe2c2, fontFamily: _family);
   static const idea = IconData(0xe2dc, fontFamily: _family);
-  static const images = IconData(0xe836, fontFamily: _family);
   static const instagram = IconData(0xe2d0, fontFamily: _family);
   static const key = IconData(0xe2d6, fontFamily: _family);
   static const logOut = IconData(0xe42a, fontFamily: _family);
@@ -46,12 +46,14 @@ abstract final class AppIcons {
   static const sidebar = IconData(0xec24, fontFamily: _family);
   static const skills = IconData(0xe596, fontFamily: _family);
   static const sparkle = IconData(0xe6a2, fontFamily: _family);
+  static const stop = IconData(0xe46c, fontFamily: _family);
   static const tikTok = IconData(0xeaf2, fontFamily: _family);
+  static const undo = IconData(0xe038, fontFamily: _family);
   static const upDown = IconData(0xe140, fontFamily: _family);
-  static const upgrade = IconData(0xe2de, fontFamily: _family);
   static const upload = IconData(0xe4c0, fontFamily: _family);
   static const usage = IconData(0xe150, fontFamily: _family);
   static const video = IconData(0xe4da, fontFamily: _family);
+  static const warning = IconData(0xe4e0, fontFamily: _family);
   static const waveform = IconData(0xe802, fontFamily: _family);
   static const youTube = IconData(0xe4fc, fontFamily: _family);
 }

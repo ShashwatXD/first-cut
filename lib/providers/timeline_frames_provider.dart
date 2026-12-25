@@ -23,14 +23,19 @@ List<Duration> frameTimes(Duration videoLength, int count) => [
     videoLength * ((index + 0.5) / count),
 ];
 
-Future<Uint8List?> readFrame(String videoPath, Duration time) async {
+Future<Uint8List?> readFrame(
+  String videoPath,
+  Duration time, {
+  int maxHeight = EditorConstants.frameMaxHeight,
+  int quality = EditorConstants.frameQuality,
+}) async {
   try {
     return await VideoThumbnail.thumbnailData(
       video: videoPath,
       timeMs: time.inMilliseconds,
-      maxHeight: EditorConstants.frameMaxHeight,
+      maxHeight: maxHeight,
       imageFormat: ImageFormat.JPEG,
-      quality: EditorConstants.frameQuality,
+      quality: quality,
     );
   } on PlatformException catch (error) {
     debugPrint('Could not read the frame at $time: $error');

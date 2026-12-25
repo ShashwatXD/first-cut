@@ -11,8 +11,7 @@ class EditorTool {
   final String name;
   final String description;
   final Map<String, Object> parameters;
-  final Timeline Function(Timeline timeline, Map<String, dynamic> arguments)
-  run;
+  final VideoEdit Function(VideoEdit edit, Map<String, dynamic> arguments) run;
 
   Map<String, Object> toJson() => {
     'type': 'function',

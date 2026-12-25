@@ -17,6 +17,7 @@ final llmRepoProvider = Provider<LlmRepo>(
   (ref) => LlmRepo(
     LlmService(ref.watch(apiClientProvider)),
     model: AppConfig.instance.geminiModel,
+    smallModel: AppConfig.instance.geminiSmallModel,
   ),
 );
 

@@ -89,6 +89,16 @@ class Timeline {
     ]);
   }
 
+  /// Where a moment of the finished cut is in the original video.
+  Duration positionOf(Duration keptTime) {
+    var left = keptTime;
+    for (final part in parts) {
+      if (left < part.length) return part.start + left;
+      left -= part.length;
+    }
+    return end;
+  }
+
   Duration? jumpFrom(Duration position, {required Duration tolerance}) {
     for (final part in parts) {
       if (position < part.start - tolerance) return part.start;

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../design/design.dart';
 import '../../providers/providers.dart';
 import '../../widgets/widgets.dart';
 import 'composer_toolbar.dart';
 import 'pick_video_tile.dart';
+import 'picked_video_tile.dart';
 import 'reference_modal.dart';
 
 class WelcomeComposer extends StatelessWidget {
@@ -13,19 +15,25 @@ class WelcomeComposer extends StatelessWidget {
     required this.field,
     required this.breath,
     required this.isPicking,
+    required this.videoPath,
     required this.reference,
     required this.onReferenceChanged,
     required this.onPick,
+    required this.onRemoveVideo,
+    required this.onOpenVideo,
   });
 
   final TextEditingController field;
 
   final int breath;
   final bool isPicking;
+  final String? videoPath;
   final VideoReference? reference;
 
   final ValueChanged<VideoReference?> onReferenceChanged;
   final VoidCallback onPick;
+  final VoidCallback onRemoveVideo;
+  final ValueChanged<String> onOpenVideo;
 
   Future<void> _addReference(BuildContext context) async {
     final reference = await showAppModal<VideoReference>(
@@ -35,8 +43,17 @@ class WelcomeComposer extends StatelessWidget {
     if (reference != null && context.mounted) onReferenceChanged(reference);
   }
 
+  void _send(BuildContext context) {
+    final videoPath = this.videoPath;
+    if (videoPath != null) return onOpenVideo(videoPath);
+    HapticFeedback.selectionClick();
+    FocusScope.of(context).unfocus();
+    showMessage(context, FeedbackConstants.videoNeeded);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final videoPath = this.videoPath;
     return Stack(
       children: [
         Padding(
@@ -61,12 +78,16 @@ class WelcomeComposer extends StatelessWidget {
                   ValueListenableBuilder(
                     valueListenable: field,
                     builder: (context, prompt, _) => ComposerToolbar(
-                      hasPrompt: prompt.text.trim().isNotEmpty,
+                      field: field,
+                      canSend:
+                          videoPath != null ||
+                          reference != null ||
+                          prompt.text.trim().isNotEmpty,
                       isPicking: isPicking,
                       reference: reference,
                       onAddReference: () => _addReference(context),
                       onRemoveReference: () => onReferenceChanged(null),
-                      onSend: onPick,
+                      onSend: () => _send(context),
                     ),
                   ),
                 ],
@@ -76,10 +97,21 @@ class WelcomeComposer extends StatelessWidget {
         ),
         Positioned(
           left: AppSpacing.medium,
-          child: PickVideoTile(
-            isPicking: isPicking,
-            breath: breath,
-            onPick: onPick,
+          child: Row(
+            spacing: AppSpacing.small,
+            children: [
+              PickVideoTile(
+                isPicking: isPicking,
+                breath: breath,
+                onPick: onPick,
+              ),
+              if (videoPath != null)
+                PickedVideoTile(
+                  key: ValueKey(videoPath),
+                  videoPath: videoPath,
+                  onRemove: onRemoveVideo,
+                ),
+            ],
           ),
         ),
       ],

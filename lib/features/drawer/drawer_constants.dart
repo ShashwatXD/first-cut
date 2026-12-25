@@ -8,6 +8,8 @@ abstract final class DrawerConstants {
   static const appName = 'First Cut';
   static const notifications = 'Notifications';
   static const close = 'Close menu';
+  static const noChats = 'No chats yet';
+  static const shownChats = 1;
   static const settings = 'Settings';
   static const logOut = 'Log out';
 
@@ -20,19 +22,10 @@ abstract final class DrawerConstants {
     label: 'Projects',
     icon: AppIcons.projects,
   );
-  static const List<DrawerItem> library = [
-    (label: 'Brand kits', icon: AppIcons.brandKits),
-    (label: 'Skills', icon: AppIcons.skills),
-    assetLibrary,
-  ];
-  static const DrawerItem assetLibrary = (
-    label: 'Asset library',
-    icon: AppIcons.images,
-  );
+  static const DrawerItem skills = (label: 'Skills', icon: AppIcons.skills);
   static const DrawerItem connectors = (
     label: 'Connectors',
     icon: AppIcons.connectors,
   );
-  static const DrawerItem upgrade = (label: 'Upgrade', icon: AppIcons.upgrade);
   static const DrawerItem help = (label: 'Need any help?', icon: AppIcons.chat);
 }

@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:first_cut/app.dart';
+import 'package:first_cut/design/design.dart';
 import 'package:first_cut/features/drawer/account_menu.dart';
 import 'package:first_cut/features/drawer/app_drawer.dart';
 import 'package:first_cut/features/drawer/drawer_constants.dart';
+import 'package:first_cut/features/editor/editor_screen.dart';
 import 'package:first_cut/features/login/login_screen.dart';
 import 'package:first_cut/features/settings/settings_screen.dart';
 import 'package:first_cut/providers/providers.dart';
@@ -64,10 +66,37 @@ void main() {
 
   testWidgets('a row without a feature says so', (tester) async {
     await openWithButton(tester);
-    await tester.tap(find.text(DrawerConstants.projects.label));
+    await tester.tap(find.text(DrawerConstants.skills.label));
     await tester.pump();
     expect(find.text(FeedbackConstants.comingSoon), findsOneWidget);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('projects shows the newest chat and opens its video', (
+    tester,
+  ) async {
+    const second = Duration(seconds: 1);
+    final edit = VideoEdit(
+      timeline: Timeline.full(second * 10, minLength: second),
+    );
+    await openWithButton(tester);
+    expect(find.text(DrawerConstants.noChats), findsOneWidget);
+
+    ProviderScope.containerOf(
+        tester.element(find.byType(AppDrawer)),
+      ).read(chatsProvider.notifier)
+      ..addPrompt('/old.mp4', 'keep the jump', edit)
+      ..addPrompt('/new.mp4', 'keep the smile', edit);
+    await tester.pumpAndSettle();
+    expect(find.text('keep the jump'), findsNothing);
+
+    await tester.tap(find.text('keep the smile'));
+    await tester.pump();
+    await tester.pump(AppMotion.cut);
+    expect(
+      tester.widget<EditorScreen>(find.byType(EditorScreen)).videoPath,
+      '/new.mp4',
+    );
   });
 
   testWidgets('settings open from the menu on the name', (tester) async {

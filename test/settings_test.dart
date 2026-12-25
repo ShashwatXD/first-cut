@@ -2,6 +2,7 @@ import 'package:first_cut/features/settings/settings_screen.dart';
 import 'package:first_cut/features/settings/settings_widgets.dart';
 import 'package:first_cut/storage/preference_utils.dart';
 import 'package:first_cut/storage/secure_storage_utils.dart';
+import 'package:first_cut/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -61,6 +62,22 @@ void main() {
       expect(find.text(tab), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('usage shows the tokens that are left today', (tester) async {
+    final container = ProviderContainer.test();
+    container.read(tokensUsedTodayProvider.notifier).add(12100);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.ensureVisible(find.text('Usage'));
+    await tester.tap(find.text('Usage'));
+    await tester.pumpAndSettle();
+    expect(find.text('187,900'), findsOneWidget);
+    expect(find.text('left of 200,000'), findsOneWidget);
   });
 
   testWidgets('a tap anywhere on a row moves its switch', (tester) async {

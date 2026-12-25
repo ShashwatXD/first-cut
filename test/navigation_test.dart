@@ -157,7 +157,9 @@ void main() {
     expect(find.text("Let's edit your\nmontage, Asha"), findsOneWidget);
   });
 
-  testWidgets('a prompt without a video opens the gallery', (tester) async {
+  testWidgets('a prompt without a video asks for one and starts nothing', (
+    tester,
+  ) async {
     final picker = _CancelledPicker();
     await tester.pumpWidget(
       ProviderScope(
@@ -172,8 +174,11 @@ void main() {
     await tester.enterText(find.byType(TextField), 'the jump');
     await tester.pump();
     await tester.tap(find.bySemanticsLabel('Send'));
+    await tester.pump();
+    expect(find.text(FeedbackConstants.videoNeeded), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(picker.openCount, 1);
+    expect(picker.openCount, 0);
+    expect(find.text('the jump'), findsOneWidget);
   });
 
   testWidgets('welcome fits a small phone with the keyboard open', (

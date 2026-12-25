@@ -2,6 +2,17 @@ import 'package:first_cut/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('finds a moment of the cut in the original video', () {
+    const second = Duration(seconds: 1);
+    final cut = Timeline.full(second * 10, minLength: second).keepParts([
+      TimeRange(start: second * 2, end: second * 4),
+      TimeRange(start: second * 6, end: second * 9),
+    ]);
+    expect(cut.positionOf(second), second * 3);
+    expect(cut.positionOf(second * 2), second * 6);
+    expect(cut.positionOf(second * 5), second * 9);
+  });
+
   const second = Duration(seconds: 1);
   final full = Timeline.full(second * 10, minLength: second);
 

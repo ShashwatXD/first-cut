@@ -18,15 +18,26 @@ class ApiClient {
     Map<String, String> headers = const {},
     Map<String, Object?>? body,
     Duration timeout = ApiConstants.timeout,
+    Future<void>? cancelled,
     ApiFailure? Function(http.Response response)? readFailure,
   }) async {
-    final request = http.Request(method, url)..headers.addAll(headers);
+    final abort = Completer<void>();
+    void stop() {
+      if (!abort.isCompleted) abort.complete();
+    }
+
+    unawaited(cancelled?.then((_) => stop()));
+    final request = http.AbortableRequest(
+      method,
+      url,
+      abortTrigger: abort.future,
+    )..headers.addAll(headers);
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
 
-    final response = await _send(request, timeout);
+    final response = await _send(request, timeout, onTimeout: stop);
     final isSuccess = response.statusCode >= 200 && response.statusCode < 300;
     if (!isSuccess) {
       throw ApiException(readFailure?.call(response) ?? _failureOf(response));
@@ -39,14 +50,21 @@ class ApiClient {
     }
   }
 
-  Future<http.Response> _send(http.Request request, Duration timeout) async {
+  Future<http.Response> _send(
+    http.Request request,
+    Duration timeout, {
+    required void Function() onTimeout,
+  }) async {
     try {
       return await _client
           .send(request)
           .then(http.Response.fromStream)
           .timeout(timeout);
     } on TimeoutException {
+      onTimeout();
       throw const ApiException(ApiFailure.timeout);
+    } on http.RequestAbortedException {
+      throw const ApiException(ApiFailure.cancelled);
     } on http.ClientException {
       throw const ApiException(ApiFailure.offline);
     } on IOException {

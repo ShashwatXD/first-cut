@@ -11,8 +11,8 @@ class SquareIconButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.isLit = true,
-  }) : isMain = false,
-       isWorking = false;
+    this.isWorking = false,
+  }) : isMain = false;
 
   const SquareIconButton.send({
     super.key,

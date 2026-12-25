@@ -10,6 +10,8 @@ class PromptComposer extends StatelessWidget {
     required this.hint,
     required this.isWorking,
     required this.onSend,
+    required this.onStop,
+    this.trailing,
   });
 
   final TextEditingController field;
@@ -17,6 +19,8 @@ class PromptComposer extends StatelessWidget {
   final bool isWorking;
 
   final VoidCallback? onSend;
+  final VoidCallback onStop;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -43,13 +47,24 @@ class PromptComposer extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.small),
-                ValueListenableBuilder(
-                  valueListenable: field,
-                  builder: (context, value, _) => SquareIconButton.send(
-                    isWorking: isWorking,
-                    onTap: value.text.trim().isEmpty ? null : onSend,
+                if (trailing case final trailing?) ...[
+                  trailing,
+                  const SizedBox(width: AppSpacing.small),
+                ],
+                if (isWorking)
+                  SquareIconButton(
+                    icon: AppIcons.stop,
+                    label: 'Stop',
+                    onTap: onStop,
+                  )
+                else
+                  ValueListenableBuilder(
+                    valueListenable: field,
+                    builder: (context, value, _) => SquareIconButton.send(
+                      isWorking: false,
+                      onTap: value.text.trim().isEmpty ? null : onSend,
+                    ),
                   ),
-                ),
               ],
             ),
           ),

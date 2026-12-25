@@ -20,6 +20,15 @@ class AppConfig {
     defaultValue: 'gemini-2.5-flash',
   );
 
+  /// For short jobs that need no strong model, like improving a prompt.
+  String get geminiSmallModel => const String.fromEnvironment(
+    'GEMINI_SMALL_MODEL',
+    defaultValue: 'gemini-3.1-flash-lite',
+  );
+
+  int get aiTokenLimit =>
+      const int.fromEnvironment('AI_TOKEN_LIMIT', defaultValue: 200000);
+
   String get backendUrl => const String.fromEnvironment('BACKEND_URL');
 
   int get timelineFrameCount =>

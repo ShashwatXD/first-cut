@@ -13,7 +13,81 @@ import 'package:http/testing.dart';
 void main() {
   late List<http.Request> sentRequests;
 
-  setUp(() => sentRequests = []);
+  late TokenUsage usage;
+
+  setUp(() {
+    sentRequests = [];
+    usage = const TokenUsage();
+  });
+
+  LlmRepo repoAnswering(String name, Map<String, Object> arguments) => LlmRepo(
+    LlmService(
+      ApiClient(
+        MockClient((request) async {
+          sentRequests.add(request);
+          return http.Response(
+            jsonEncode({
+              'steps': [
+                {
+                  'type': 'function_call',
+                  'id': 'call-1',
+                  'name': name,
+                  'arguments': arguments,
+                },
+              ],
+              'usage': {'total_input_tokens': 40},
+            }),
+            200,
+          );
+        }),
+      ),
+    ),
+    model: 'test-model',
+    smallModel: 'small-model',
+  );
+
+  test('the small model improves a prompt', () async {
+    final improved =
+        await repoAnswering('write_request', {
+          'prompt': ' Keep the jump,\nuntil the landing. ',
+        }).improvePrompt(
+          apiKey: 'test-key',
+          prompt: 'the jump',
+          onUsage: (added) => usage += added,
+        );
+    expect(improved, 'Keep the jump, until the landing.');
+    expect(usage.total, 40);
+    final body = jsonDecode(sentRequests.single.body) as Map<String, dynamic>;
+    expect(body['model'], 'small-model');
+    expect(body['generation_config']['tool_choice'], 'any');
+  });
+
+  test('a thumbnail must be one of the frames that were sent', () async {
+    final frames = [
+      for (final second in [2, 5])
+        TimedFrame(
+          time: Duration(seconds: second),
+          jpeg: Uint8List.fromList([second]),
+        ),
+    ];
+    Future<PickedThumbnail> pick(int frame) => repoAnswering('pick_frame', {
+      'frame': frame,
+      'reason': 'Sharp and bright.',
+    }).pickThumbnail(apiKey: 'test-key', frames: frames, onUsage: (_) {});
+    expect((await pick(2)).frame.time, const Duration(seconds: 5));
+    for (final wrong in [0, 3]) {
+      await expectLater(
+        pick(wrong),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.failure,
+            'failure',
+            ApiFailure.badResponse,
+          ),
+        ),
+      );
+    }
+  });
 
   Future<List<ToolCall>> requestWith(
     List<http.Response> responses, {
@@ -26,17 +100,24 @@ void main() {
       return nextResponse.current;
     });
     final service = LlmService(ApiClient(client));
-    return LlmRepo(service, model: 'test-model').requestEdit(
+    return LlmRepo(
+      service,
+      model: 'test-model',
+      smallModel: 'small-model',
+    ).requestEdit(
       apiKey: 'test-key',
       request: EditRequest(
         prompt: 'keep the smile',
-        videoLength: const Duration(seconds: 10),
-        keptParts: [
-          TimeRange(
-            start: const Duration(seconds: 1),
-            end: const Duration(seconds: 9),
-          ),
-        ],
+        edit: VideoEdit(
+          timeline:
+              Timeline.full(
+                    const Duration(seconds: 10),
+                    minLength: const Duration(seconds: 1),
+                  )
+                  .withStart(const Duration(seconds: 1))
+                  .withEnd(const Duration(seconds: 9)),
+          resolution: OutputResolution.ultraHd,
+        ),
         frames: [
           TimedFrame(
             time: const Duration(seconds: 5),
@@ -48,6 +129,7 @@ void main() {
         {'type': 'function', 'name': 'remove_part'},
       ],
       runTools: runTools ?? (calls) => calls,
+      onUsage: (added) => usage += added,
     );
   }
 
@@ -85,6 +167,9 @@ void main() {
     expect(body['store'], isFalse);
     expect(body['model'], 'test-model');
     expect(body['tools'], hasLength(1));
+    expect(sentRequests.single.body, contains('Output resolution now: 4K'));
+    expect(body['generation_config']['max_output_tokens'], 2048);
+    expect(sentRequests.single.body, contains('"resolution":"low"'));
     expect(sentRequests.single.body, contains('Kept now: 1.00s to 9.00s'));
   });
 
@@ -143,6 +228,42 @@ void main() {
     ]) {
       expect(requestWith([response]), failsWith(ApiFailure.badResponse));
     }
+  });
+
+  test('counts the tokens, also when the answer is cut off', () async {
+    final response = http.Response(
+      jsonEncode({
+        'status': 'incomplete',
+        'steps': [functionCall],
+        'usage': {
+          'total_input_tokens': 300,
+          'total_output_tokens': 20,
+          'total_thought_tokens': 5,
+        },
+      }),
+      200,
+    );
+    await expectLater(requestWith([response]), failsWith(ApiFailure.cutOff));
+    expect(usage.total, 325);
+  });
+
+  test('maps the error codes of Gemini to a failure', () {
+    http.Response error(int status, String code) => http.Response(
+      jsonEncode({
+        'error': {'code': code},
+      }),
+      status,
+    );
+    final failures = {
+      error(400, 'safety'): ApiFailure.blocked,
+      error(200, 'prohibited_content'): ApiFailure.blocked,
+      error(429, 'rate_limit_exceeded'): ApiFailure.tooManyRequests,
+      error(429, 'quota_exceeded'): ApiFailure.limitReached,
+      error(500, 'malformed_function_call'): ApiFailure.badResponse,
+    };
+    failures.forEach((response, failure) {
+      expect(requestWith([response]), failsWith(failure));
+    });
   });
 
   test('maps each HTTP error to a failure', () {

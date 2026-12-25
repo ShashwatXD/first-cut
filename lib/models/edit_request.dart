@@ -1,29 +1,34 @@
-import 'time_range.dart';
+import 'clean_text.dart';
+import 'edit_request_constants.dart';
 import 'timed_frame.dart';
+import 'video_edit.dart';
 
 class EditRequest {
-  const EditRequest({
-    required this.prompt,
-    required this.videoLength,
-    required this.keptParts,
+  EditRequest({
+    required String prompt,
+    required this.edit,
     required this.frames,
-  });
+  }) : prompt = cleanText(prompt, EditRequestConstants.maxPromptLength);
 
   final String prompt;
-  final Duration videoLength;
-  final List<TimeRange> keptParts;
+  final VideoEdit edit;
   final List<TimedFrame> frames;
+
+  int get estimatedTokens =>
+      frames.length * EditRequestConstants.tokensPerFrame +
+      prompt.length ~/ EditRequestConstants.charactersPerToken;
 
   Map<String, Object> toJson() => {
     'type': 'user_input',
     'content': [
-      _text('Video length: ${_seconds(videoLength)}'),
+      _text('Video length: ${_seconds(edit.timeline.videoLength)}'),
       for (final frame in frames) ...[
         _text('Frame at ${_seconds(frame.time)}'),
         frame.toJson(),
       ],
-      for (final part in keptParts)
+      for (final part in edit.timeline.parts)
         _text('Kept now: ${_seconds(part.start)} to ${_seconds(part.end)}'),
+      _text('Output resolution now: ${edit.resolution.label}'),
       _text('Request: $prompt'),
     ],
   };

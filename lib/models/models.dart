@@ -1,8 +1,17 @@
 export 'app_user.dart';
+export 'chat.dart';
+export 'clean_text.dart';
+export 'edit_answer.dart';
 export 'edit_request.dart';
+export 'edit_request_constants.dart';
 export 'editor_state.dart';
+export 'output_resolution.dart';
+export 'picked_thumbnail.dart';
+export 'prompt_status.dart';
 export 'time_range.dart';
 export 'timed_frame.dart';
 export 'timeline.dart';
+export 'token_usage.dart';
 export 'tool_call.dart';
+export 'video_edit.dart';
 export 'video_reference.dart';

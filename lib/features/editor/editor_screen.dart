@@ -14,10 +14,14 @@ import '../../navigation/app_routes.dart';
 import '../../providers/providers.dart';
 import '../../storage/preference_utils.dart';
 import '../../widgets/widgets.dart';
+import 'answer_card.dart';
 import 'prompt_composer.dart';
+import 'prompt_error_card.dart';
 import 'prompt_errors.dart';
 import 'prompt_progress.dart';
 import 'shimmer.dart';
+import 'thumbnail_maker.dart';
+import 'time_text.dart';
 import 'trim_timeline.dart';
 
 class EditorScreen extends ConsumerWidget {
@@ -74,11 +78,15 @@ class _EditorViewState extends ConsumerState<_Editor> {
   Animation<double>? _pageEntrance;
   Timer? _resultTimer;
   ({String text, Rect from})? _sentPrompt;
-  PromptPhase _phase = PromptPhase.reading;
-  String? _promptError;
+  String? _lastPrompt;
+  PromptError? _promptError;
   bool _hasSuggestion = false;
 
-  bool get _isWorking => _sentPrompt != null && _phase != PromptPhase.done;
+  TrimSuggestionController get _suggestion =>
+      ref.read(trimSuggestionProvider(widget.videoPath).notifier);
+
+  bool get _isWorking =>
+      ref.read(trimSuggestionProvider(widget.videoPath)).isWorking;
 
   @override
   void initState() {
@@ -117,7 +125,7 @@ class _EditorViewState extends ConsumerState<_Editor> {
     if (!mounted) return;
     if (hasKey) return _sendPrompt();
     setState(
-      () => _promptError = promptErrorMessage(
+      () => _promptError = promptErrorOf(
         const ApiException(ApiFailure.missingKey),
       ),
     );
@@ -130,10 +138,7 @@ class _EditorViewState extends ConsumerState<_Editor> {
     final hasKey = await ref.read(geminiKeyProvider.future) != null;
     if (!mounted || _isWorking) return;
     if (!hasKey) {
-      if (widget.state != null) {
-        ref.read(editorControllerProvider(widget.videoPath).notifier).pause();
-      }
-      context.push(AppRoutes.settings);
+      _openSettings();
       return;
     }
 
@@ -145,9 +150,36 @@ class _EditorViewState extends ConsumerState<_Editor> {
     _promptField.clear();
     setState(() {
       _promptError = null;
-      _phase = PromptPhase.reading;
+      _lastPrompt = text;
       _sentPrompt = (text: text, from: from);
     });
+    unawaited(_suggestion.suggest(text));
+  }
+
+  void _retryPrompt() {
+    if (_promptField.text.trim().isEmpty) {
+      _promptField.text = _lastPrompt ?? '';
+    }
+    _sendPrompt();
+  }
+
+  void _sendSuggestion(String suggestion) {
+    _promptField.text = suggestion;
+    _sendPrompt();
+  }
+
+  void _stopPrompt() {
+    HapticFeedback.selectionClick();
+    _suggestion.cancel();
+    _promptField.text = _sentPrompt?.text ?? '';
+    setState(() => _sentPrompt = null);
+  }
+
+  void _openSettings() {
+    if (widget.state != null) {
+      ref.read(editorControllerProvider(widget.videoPath).notifier).pause();
+    }
+    context.push(AppRoutes.settings);
   }
 
   Rect? _composerRect() {
@@ -158,31 +190,17 @@ class _EditorViewState extends ConsumerState<_Editor> {
         composer.size;
   }
 
-  void _onFrames(AsyncValue<List<Uint8List?>> frames) {
-    final sentPrompt = _sentPrompt;
-    if (!mounted || sentPrompt == null || _phase != PromptPhase.reading) return;
-    if (frames.error case final error?) return _failPrompt(error);
-    if (!_areComplete(frames.value)) return;
-    setState(() => _phase = PromptPhase.finding);
-    unawaited(
-      ref
-          .read(trimSuggestionProvider(widget.videoPath).notifier)
-          .suggest(sentPrompt.text),
-    );
-  }
-
-  bool _areComplete(List<Uint8List?>? frames) =>
-      frames?.length == AppConfig.instance.timelineFrameCount;
-
-  void _onSuggestion(AsyncValue<void>? previous, AsyncValue<void> next) {
-    if (_phase != PromptPhase.finding || next.isLoading) return;
-    if (next case AsyncError(:final error)) return _failPrompt(error);
+  void _onStatus(PromptStatus? previous, PromptStatus next) {
+    if (previous?.phase == next.phase) return;
+    if (next.phase == PromptPhase.failed) {
+      return _failPrompt(
+        next.error ?? const ApiException(ApiFailure.badResponse),
+      );
+    }
+    if (next.phase != PromptPhase.done) return;
 
     HapticFeedback.mediumImpact();
-    setState(() {
-      _phase = PromptPhase.done;
-      _hasSuggestion = true;
-    });
+    setState(() => _hasSuggestion = true);
     _resultTimer = Timer(
       AppMotion.resultHold,
       () => setState(() => _sentPrompt = null),
@@ -192,7 +210,7 @@ class _EditorViewState extends ConsumerState<_Editor> {
   void _failPrompt(Object error) {
     _promptField.text = _sentPrompt?.text ?? '';
     setState(() {
-      _promptError = promptErrorMessage(error);
+      _promptError = promptErrorOf(error);
       _sentPrompt = null;
     });
   }
@@ -203,14 +221,14 @@ class _EditorViewState extends ConsumerState<_Editor> {
     final state = widget.state;
     final controller = ref.read(editorControllerProvider(videoPath).notifier);
     final suggestionProvider = trimSuggestionProvider(videoPath);
-    ref.listen(suggestionProvider, _onSuggestion);
-    ref.watch(suggestionProvider);
-    final frames = _watchFrames();
-    if (_sentPrompt != null && _phase == PromptPhase.reading) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _onFrames(frames));
-    }
-    final isWorking = _isWorking;
+    ref.listen(suggestionProvider, _onStatus);
+    final status = ref.watch(suggestionProvider);
+    final isWorking = status.isWorking;
     final sentPrompt = _sentPrompt;
+    final answer = status.answer;
+    // A change by hand or an undo makes the answer out of date.
+    final isAnswerShown =
+        answer != null && sentPrompt == null && answer.edit == state?.edit;
 
     return Stack(
       children: [
@@ -238,14 +256,10 @@ class _EditorViewState extends ConsumerState<_Editor> {
                         child: sentPrompt == null
                             ? null
                             : PromptSteps(
-                                phase: _phase,
-                                readFrames: frames.value?.length ?? 0,
-                                totalFrames:
-                                    AppConfig.instance.timelineFrameCount,
+                                status: status,
                                 result: state == null
                                     ? ''
-                                    : 'Kept ${_seconds(state.timeline.start)} to '
-                                          '${_seconds(state.timeline.end)}',
+                                    : _describeCut(state.edit),
                               ),
                       ),
                     ),
@@ -270,7 +284,11 @@ class _EditorViewState extends ConsumerState<_Editor> {
             SettleSize(
               duration: AppMotion.cut,
               child: state != null && state.isFinished
-                  ? _CutResult(trim: state.timeline)
+                  ? _CutResult(
+                      videoPath: videoPath,
+                      trim: state.timeline,
+                      onOpenSettings: _openSettings,
+                    )
                   : _CutAction(
                       composer: PromptComposer(
                         key: _composerKey,
@@ -282,8 +300,32 @@ class _EditorViewState extends ConsumerState<_Editor> {
                             : 'Which part should stay?',
                         isWorking: isWorking,
                         onSend: _sendPrompt,
+                        onStop: _stopPrompt,
+                        trailing: state == null || widget.isKeyboardOpen
+                            ? null
+                            : ResolutionButton(
+                                resolution: state.resolution,
+                                onChanged: isWorking
+                                    ? null
+                                    : ref
+                                          .read(
+                                            editorControllerProvider(
+                                              videoPath,
+                                            ).notifier,
+                                          )
+                                          .setResolution,
+                              ),
                       ),
-                      error: _promptError,
+                      answer: isAnswerShown
+                          ? AnswerCard(
+                              result: _describeCut(answer.edit),
+                              answer: answer,
+                              onSuggestion: _sendSuggestion,
+                            )
+                          : null,
+                      error: isWorking ? null : _promptError,
+                      onRetry: _retryPrompt,
+                      onOpenSettings: _openSettings,
                       isCompact: widget.isKeyboardOpen,
                       onCut: state == null || isWorking
                           ? null
@@ -306,17 +348,6 @@ class _EditorViewState extends ConsumerState<_Editor> {
           ),
         ),
       ],
-    );
-  }
-
-  AsyncValue<List<Uint8List?>> _watchFrames() {
-    final trim = widget.state?.timeline;
-    if (trim == null) return const AsyncLoading();
-    return ref.watch(
-      timelineFramesProvider((
-        videoPath: widget.videoPath,
-        videoLength: trim.videoLength,
-      )),
     );
   }
 }
@@ -477,13 +508,19 @@ class _TimeLabels extends StatelessWidget {
 class _CutAction extends StatelessWidget {
   const _CutAction({
     required this.composer,
+    required this.answer,
     required this.error,
+    required this.onRetry,
+    required this.onOpenSettings,
     required this.isCompact,
     required this.onCut,
   });
 
   final Widget composer;
-  final String? error;
+  final Widget? answer;
+  final PromptError? error;
+  final VoidCallback onRetry;
+  final VoidCallback onOpenSettings;
 
   final bool isCompact;
   final VoidCallback? onCut;
@@ -497,22 +534,30 @@ class _CutAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final onCut = this.onCut;
     final error = this.error;
+    final answer = isCompact || this.error != null ? null : this.answer;
     final isFirstCutDone =
         PreferenceUtils.get<bool>(PreferenceKeys.isFirstCutDone) ?? false;
     return Column(
       children: [
-        if (!isFirstCutDone && !isCompact) ...[
+        if (answer != null) ...[
+          answer,
+          const SizedBox(height: AppSpacing.small),
+        ] else if (!isFirstCutDone && !isCompact && error == null) ...[
           Text(
             'Drag the edges, or describe the part to keep.',
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: AppSpacing.medium),
         ],
-        composer,
         if (error != null) ...[
+          PromptErrorCard(
+            error: error,
+            onRetry: onRetry,
+            onOpenSettings: onOpenSettings,
+          ),
           const SizedBox(height: AppSpacing.small),
-          Text(error, style: Theme.of(context).textTheme.bodyLarge),
         ],
+        composer,
         if (!isCompact) ...[
           const SizedBox(height: AppSpacing.small),
           AppButton.wide(
@@ -526,9 +571,15 @@ class _CutAction extends StatelessWidget {
 }
 
 class _CutResult extends StatelessWidget {
-  const _CutResult({required this.trim});
+  const _CutResult({
+    required this.videoPath,
+    required this.trim,
+    required this.onOpenSettings,
+  });
 
+  final String videoPath;
   final Timeline trim;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -546,7 +597,13 @@ class _CutResult extends StatelessWidget {
           '${_seconds(trim.videoLength)}.',
           style: textTheme.bodyLarge,
         ),
-        const SizedBox(height: AppSpacing.large),
+        const SizedBox(height: AppSpacing.medium),
+        ThumbnailMaker(
+          videoPath: videoPath,
+          timeline: trim,
+          onOpenSettings: onOpenSettings,
+        ),
+        const SizedBox(height: AppSpacing.medium),
         AppButton.wide(
           label: 'Pick another video',
           onTap: () => context.go(AppRoutes.welcome),
@@ -583,3 +640,12 @@ class _EditorError extends StatelessWidget {
 
 String _seconds(Duration duration) =>
     '${(duration.inMilliseconds / 1000).toStringAsFixed(1)}s';
+
+String _describeCut(VideoEdit edit) {
+  final timeline = edit.timeline;
+  final parts = timeline.parts;
+  final kept = parts.length == 1
+      ? 'Kept ${clockTime(timeline.start)} to ${clockTime(timeline.end)}'
+      : 'Kept ${parts.length} parts, ${clockTime(timeline.length)} in total';
+  return '$kept in ${edit.resolution.label}';
+}
