@@ -11,11 +11,12 @@ flutter run --dart-define-from-file=dev_config.json
 
 ## How it works
 
-1. Pick a video from the gallery. There is no login.
-2. Frames from the video fill the timeline one by one.
-3. Drag the edges to trim. The preview follows your finger.
-4. Or tap **Describe the cut** and write which part to keep. Gemini picks the start and end from the timeline frames.
-5. Tap **Cut**, and the kept part plays in a loop.
+1. Log in with only a name, then answer three short questions. They are saved on the phone, and the home screen uses them. Log out in Settings to see this again.
+2. Pick a video from the gallery. You can write which part to keep first.
+3. Frames from the video fill the timeline one by one.
+4. Drag the edges to trim. The preview follows your finger.
+5. Or write which part to keep in the box under the timeline. Gemini picks the start and end from the timeline frames.
+6. Tap **Cut**, and the kept part plays in a loop.
 
 The cut is only a start time and an end time. The app does not save a new video file yet.
 
@@ -32,6 +33,8 @@ lib/
   providers/    Riverpod state, all exported from providers.dart
   storage/      PreferenceUtils for settings, SecureStorageUtils for the API key
   features/
+    login/      ask for a name
+    onboarding/ greeting and three questions
     welcome/    pick a video
     editor/     preview, timeline and prompt
     settings/   add or remove the Gemini key
@@ -51,3 +54,11 @@ lib/
 flutter analyze
 flutter test
 ```
+
+## Photo credits
+
+The onboarding uses four CC0 photos from Wikimedia Commons:
+[surfer](https://commons.wikimedia.org/wiki/File:Surfer_surfing_the_wave_(Unsplash).jpg) by Austin Neill,
+[iced coffee](https://commons.wikimedia.org/wiki/File:The_Coffee_life_(Unsplash).jpg) by Linda Xu,
+[skateboard](https://commons.wikimedia.org/wiki/File:Skateboarder%27s_Studio_(Unsplash).jpg) by Koichi Nakajima and
+[skate jump](https://commons.wikimedia.org/wiki/File:Skateboard_Tricks_(Unsplash).jpg) by Hector Bermudez.

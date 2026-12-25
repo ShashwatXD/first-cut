@@ -47,6 +47,8 @@ Add a line here only after the owner approves it.
 | 2026-12-25 | `http` for network calls | Small, and enough for one API |
 | 2026-12-25 | `image_picker` and `video_player` for video | Owner's choice |
 | 2026-12-25 | `video_thumbnail` for timeline frames | Faster for the MVP, can be replaced later |
+| 2026-12-25 | Login asks only for a name, saved with the onboarding answers in SharedPreferences. Every login shows the onboarding | No server or package needed |
+| 2026-12-25 | Onboarding asks three questions, without solo or team | First Cut has no team feature |
 
 ## Flutter rules
 

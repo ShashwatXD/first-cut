@@ -41,15 +41,20 @@ class TrimTimeline extends StatefulWidget {
 }
 
 class _TrimTimelineState extends State<TrimTimeline>
-    with SingleTickerProviderStateMixin {
-  static const _discard = Interval(0, 0.45, curve: AppMotion.leave);
-  static const _expand = Interval(0.25, 1, curve: AppMotion.settle);
-
+    with TickerProviderStateMixin {
   late final AnimationController _cut = AnimationController(
     vsync: this,
     duration: AppMotion.cut,
     value: widget.isCut ? 1 : 0,
   );
+
+  /// Moves the handles when something other than a finger changes the trim.
+  late final AnimationController _slide = AnimationController(
+    vsync: this,
+    duration: AppMotion.cut,
+    value: 1,
+  );
+  late TrimRange _slideFrom = widget.trim;
   _Handle? _activeHandle;
   double _grabOffset = 0;
   bool _isAtLimit = false;
@@ -57,6 +62,15 @@ class _TrimTimelineState extends State<TrimTimeline>
   @override
   void didUpdateWidget(TrimTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final isMoved =
+        widget.trim.start != oldWidget.trim.start ||
+        widget.trim.end != oldWidget.trim.end;
+    if (isMoved &&
+        _activeHandle == null &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _slideFrom = oldWidget.trim;
+      _slide.forward(from: 0);
+    }
     if (widget.isCut == oldWidget.isCut) return;
     if (!widget.isCut) {
       _cut.value = 0;
@@ -70,6 +84,7 @@ class _TrimTimelineState extends State<TrimTimeline>
   @override
   void dispose() {
     _cut.dispose();
+    _slide.dispose();
     super.dispose();
   }
 
@@ -83,6 +98,7 @@ class _TrimTimelineState extends State<TrimTimeline>
     final isStartCloser = (touchX - startX).abs() < (touchX - endX).abs();
     setState(() => _activeHandle = isStartCloser ? _Handle.start : _Handle.end);
     _grabOffset = touchX - (isStartCloser ? startX : endX);
+    _slide.value = 1;
     HapticFeedback.selectionClick();
     widget.onDragStart();
   }
@@ -137,7 +153,7 @@ class _TrimTimelineState extends State<TrimTimeline>
             height: AppSizes.timelineHeight,
             padding: const EdgeInsets.symmetric(horizontal: inset),
             child: AnimatedBuilder(
-              animation: _cut,
+              animation: Listenable.merge([_cut, _slide]),
               builder: (context, _) => _buildLayers(width),
             ),
           ),
@@ -147,10 +163,13 @@ class _TrimTimelineState extends State<TrimTimeline>
   }
 
   Widget _buildLayers(double width) {
-    final startX = _toX(widget.trim.start, width);
-    final endX = _toX(widget.trim.end, width);
-    final discarded = _discard.transform(_cut.value);
-    final expanded = _expand.transform(_cut.value);
+    final slid = AppMotion.settle.transform(_slide.value);
+    double slideTo(Duration from, Duration to) =>
+        lerpDouble(_toX(from, width), _toX(to, width), slid)!;
+    final startX = slideTo(_slideFrom.start, widget.trim.start);
+    final endX = slideTo(_slideFrom.end, widget.trim.end);
+    final discarded = AppMotion.cutDiscard.transform(_cut.value);
+    final expanded = AppMotion.cutExpand.transform(_cut.value);
     final keptLeft = startX * (1 - expanded);
     final keptRight = lerpDouble(endX, width, expanded)!;
     final scale = (keptRight - keptLeft) / (endX - startX);
@@ -332,33 +351,41 @@ class _TrimFrame extends StatelessWidget {
 
   final _Handle? activeHandle;
 
-  BorderSide _side(_Handle handle) => BorderSide(
-    color: AppColors.selection,
-    width: handle == activeHandle
-        ? AppSizes.trimHandleActiveWidth
-        : AppSizes.trimHandleWidth,
-  );
+  double _widthOf(_Handle handle) => handle == activeHandle
+      ? AppSizes.trimHandleActiveWidth
+      : AppSizes.trimHandleWidth;
+
+  BorderSide _side(double width) =>
+      BorderSide(color: AppColors.selection, width: width);
 
   @override
   Widget build(BuildContext context) {
-    const edge = BorderSide(
-      color: AppColors.selection,
-      width: AppSizes.trimBorder,
-    );
     final duration = AppMotion.of(context, AppMotion.quick);
     return Stack(
       fit: StackFit.expand,
       children: [
-        AnimatedContainer(
+        // Animates only the widths. An animated border can round its colours
+        // differently, and then it cannot be painted with a radius.
+        TweenAnimationBuilder(
+          tween: EdgeInsetsTween(
+            end: EdgeInsets.fromLTRB(
+              _widthOf(_Handle.start),
+              AppSizes.trimBorder,
+              _widthOf(_Handle.end),
+              AppSizes.trimBorder,
+            ),
+          ),
           duration: duration,
           curve: Curves.easeOut,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppSizes.radius),
-            border: Border(
-              top: edge,
-              bottom: edge,
-              left: _side(_Handle.start),
-              right: _side(_Handle.end),
+          builder: (context, widths, _) => DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppSizes.radius),
+              border: Border(
+                top: _side(widths.top),
+                bottom: _side(widths.bottom),
+                left: _side(widths.left),
+                right: _side(widths.right),
+              ),
             ),
           ),
         ),

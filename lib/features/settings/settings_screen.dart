@@ -1,98 +1,126 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
-import '../../providers/providers.dart';
+import 'account_section.dart';
+import 'preview_sections.dart';
+import 'profile_section.dart';
+import 'usage_section.dart';
 
-class SettingsScreen extends ConsumerStatefulWidget {
+typedef _SettingsTab = ({String label, IconData icon, Widget section});
+
+const List<_SettingsTab> _tabs = [
+  (label: 'Profile', icon: Icons.person_outline, section: ProfileSection()),
+  (label: 'Account', icon: Icons.key_outlined, section: AccountSection()),
+  (
+    label: 'Notifications',
+    icon: Icons.notifications_none,
+    section: NotificationsSection(),
+  ),
+  (label: 'Usage', icon: Icons.bar_chart, section: UsageSection()),
+  (
+    label: 'Billing',
+    icon: Icons.credit_card_outlined,
+    section: BillingSection(),
+  ),
+  (label: 'Team', icon: Icons.people_outline, section: TeamSection()),
+];
+
+/// The highlight follows a tap or a swipe between the sections.
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+  State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  final _keyField = TextEditingController();
+class _SettingsScreenState extends State<SettingsScreen>
+    with SingleTickerProviderStateMixin {
+  TabController? _controller;
+  int _openTab = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller ??= TabController(
+      length: _tabs.length,
+      vsync: this,
+      animationDuration: AppMotion.of(context, AppMotion.standard),
+    )..addListener(_onTabChanged);
+  }
 
   @override
   void dispose() {
-    _keyField.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
-  Future<void> _saveKey() async {
-    final apiKey = _keyField.text.trim();
-    if (apiKey.isEmpty) return;
-    await _run(
-      () => ref.read(geminiKeyProvider.notifier).save(apiKey),
-      doneMessage: 'Key saved on this phone.',
-    );
-  }
-
-  Future<void> _removeKey() => _run(
-    ref.read(geminiKeyProvider.notifier).remove,
-    doneMessage: 'Key removed.',
-  );
-
-  Future<void> _run(
-    Future<void> Function() action, {
-    required String doneMessage,
-  }) async {
-    var message = doneMessage;
-    try {
-      await action();
-      _keyField.clear();
-    } on PlatformException {
-      message = 'Secure storage did not work. Try again.';
-    }
-    if (!mounted) return;
+  /// The controller also reports the end of the same change.
+  void _onTabChanged() {
+    final tab = _controller?.index ?? 0;
+    if (tab == _openTab) return;
+    _openTab = tab;
+    HapticFeedback.selectionClick();
     FocusScope.of(context).unfocus();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final hasKey = ref.watch(geminiKeyProvider).value != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      backgroundColor: AppColors.editorBackground,
+      appBar: AppBar(
+        title: const Text('Settings', style: AppTypography.label),
+        centerTitle: true,
+        scrolledUnderElevation: 0,
+      ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.large),
+        bottom: false,
+        child: Column(
           children: [
-            Text(
-              hasKey
-                  ? 'A Gemini key is saved on this phone.'
-                  : 'Add your Gemini API key to trim by describing the part '
-                        'you want. You can create one in Google AI Studio.',
-              style: textTheme.bodyLarge,
-            ),
-            const SizedBox(height: AppSpacing.medium),
-            TextField(
-              controller: _keyField,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              onSubmitted: (_) => _saveKey(),
-              decoration: InputDecoration(
-                labelText: hasKey ? 'New Gemini API key' : 'Gemini API key',
+            _tabBar(),
+            Expanded(
+              child: TabBarView(
+                controller: _controller,
+                children: [for (final tab in _tabs) tab.section],
               ),
             ),
-            const SizedBox(height: AppSpacing.large),
-            FilledButton(onPressed: _saveKey, child: const Text('Save key')),
-            if (hasKey) ...[
-              const SizedBox(height: AppSpacing.small),
-              TextButton(
-                onPressed: _removeKey,
-                child: const Text('Remove key'),
-              ),
-            ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _tabBar() {
+    return TabBar(
+      controller: _controller,
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
+      labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
+      labelStyle: AppTypography.chip,
+      labelColor: AppColors.textPrimary,
+      unselectedLabelColor: AppColors.textSecondary,
+      dividerColor: Colors.transparent,
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      splashFactory: NoSplash.splashFactory,
+      indicatorSize: TabBarIndicatorSize.tab,
+      indicatorPadding: const EdgeInsets.symmetric(vertical: AppSpacing.tiny),
+      indicator: BoxDecoration(
+        color: AppColors.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppSizes.radius),
+      ),
+      tabs: [
+        for (final tab in _tabs)
+          Tab(
+            child: Row(
+              spacing: AppSpacing.small,
+              children: [
+                Icon(tab.icon, size: AppSizes.smallIcon),
+                Text(tab.label),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

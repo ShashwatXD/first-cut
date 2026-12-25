@@ -2,7 +2,57 @@ abstract final class AppSizes {
   static const double radius = 12;
   static const double cardRadius = 16;
   static const double buttonHeight = 52;
-  static const double iconTile = 44;
+  static const double sendButton = 36;
+  static const double sendRadius = 10;
+  static const double smallIcon = 18;
+  static const double workingLineHeight = 1;
+
+  /// The share of the working line that is lit.
+  static const double workingLineShare = 0.33;
+  static const double bubbleMaxShare = 0.8;
+  static const double stepTile = 36;
+  static const double stepIcon = 16;
+  static const double pickTileWidth = 70;
+  static const double pickTileHeight = 48;
+  static const double pickTileOverhang = 16;
+  static const double pickTileIcon = 22;
+  static const double messageLineHeight = 2;
+  static const double modalFrame = 4;
+  static const double referenceIcon = 22;
+
+  /// The share of a sign that the next one leaves visible.
+  static const double referenceOverlap = 0.75;
+  static const double chipHeight = 40;
+  static const double loader = 16;
+  static const double loaderStroke = 2;
+
+  /// The share of the ring that is lit.
+  static const double loaderLightShare = 0.7;
+  static const double edgeFade = 28;
+  static const double dash = 4;
+  static const double dashGap = 3;
+  static const double panelRadius = 24;
+  static const double smallButtonHeight = 40;
+  static const double avatar = 56;
+  static const double choiceHeight = 44;
+  static const double usageChartHeight = 140;
+  static const double switchWidth = 50;
+  static const double switchHeight = 30;
+  static const double switchInset = 3;
+  static const double switchThumb = 24;
+  static const double switchPressedThumbWidth = 30;
+  static const double glowRadius = 0.9;
+  static const double homeGlowRadius = 1.1;
+  static const double answerLineWidth = 44;
+  static const double answerLineHeight = 3;
+  static const double recordingDot = 8;
+
+  /// The cards at the bottom of the onboarding.
+  static const double sceneHeight = 150;
+  static const double sceneCardTop = 36;
+  static const double sceneCardTurns = 0.015;
+  static const double sourceCardWidth = 92;
+  static const double footageCardWidth = 150;
   static const double timelineHeight = 64;
   static const double trimHandleWidth = 14;
   static const double trimHandleActiveWidth = 18;

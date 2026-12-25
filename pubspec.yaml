@@ -29,6 +29,7 @@ flutter:
   assets:
     - assets/fonts/OFL-Geist.txt
     - assets/fonts/OFL-Newsreader.txt
+    - assets/welcome/
   fonts:
     - family: Geist
       fonts:

@@ -9,6 +9,10 @@ abstract final class AppTheme {
   static final ThemeData dark = ThemeData(
     brightness: Brightness.dark,
     fontFamily: AppTypography.interfaceFamily,
+    // Things shrink a little under a finger instead of showing a ripple.
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
     scaffoldBackgroundColor: AppColors.background,
     colorScheme: const ColorScheme.dark(
       primary: AppColors.action,
@@ -26,6 +30,14 @@ abstract final class AppTheme {
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,
       systemOverlayStyle: SystemUiOverlayStyle.light,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: AppColors.chip,
+      side: BorderSide.none,
+      labelStyle: AppTypography.chip,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSizes.radius),
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(

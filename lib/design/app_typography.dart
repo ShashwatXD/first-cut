@@ -22,6 +22,13 @@ abstract final class AppTypography {
     letterSpacing: -0.3,
     color: AppColors.textPrimary,
   );
+  static const intro = TextStyle(
+    fontFamily: _displayFamily,
+    fontSize: 18,
+    height: 1.4,
+    fontWeight: FontWeight.w300,
+    color: AppColors.textSecondary,
+  );
   static const body = TextStyle(
     fontFamily: interfaceFamily,
     fontSize: 16,
@@ -40,6 +47,13 @@ abstract final class AppTypography {
     fontSize: 16,
     fontWeight: FontWeight.w500,
   );
+  static const chip = TextStyle(
+    fontFamily: interfaceFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textPrimary,
+  );
+
   static const time = TextStyle(
     fontFamily: interfaceFamily,
     fontSize: 14,

@@ -19,4 +19,6 @@ abstract final class PreferenceUtils {
   };
 
   static Future<bool> remove(String key) => _preferences.remove(key);
+
+  static Future<bool> clear() => _preferences.clear();
 }

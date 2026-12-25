@@ -11,9 +11,6 @@ class BlurInText extends StatelessWidget {
     required this.style,
   });
 
-  /// The part of the animation that each letter takes.
-  static const _letterShare = 0.5;
-
   final String text;
   final Animation<double> animation;
   final TextStyle style;
@@ -42,10 +39,10 @@ class BlurInText extends StatelessWidget {
   }
 
   TextStyle _styleAt(double order) {
-    final start = order * (1 - _letterShare);
+    final start = order * (1 - AppMotion.letterShare);
     final progress = Interval(
       start,
-      start + _letterShare,
+      start + AppMotion.letterShare,
       curve: Curves.easeOut,
     ).transform(animation.value);
     final blur = AppMotion.entranceBlur * (1 - progress);

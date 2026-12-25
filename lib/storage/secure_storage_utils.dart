@@ -12,4 +12,6 @@ abstract final class SecureStorageUtils {
       _storage.write(key: key, value: value);
 
   static Future<void> remove(String key) => _storage.delete(key: key);
+
+  static Future<void> clear() => _storage.deleteAll();
 }
