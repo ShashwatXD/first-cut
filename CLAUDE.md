@@ -34,12 +34,17 @@ Add a line here only after the owner approves it.
 | 2026-12-25 | Name is First Cut | Owner's choice |
 | 2026-12-25 | Function and UI work are done by separate agents | Owner's choice |
 | 2026-12-25 | All design constants live in `lib/design`, and nowhere else | One source of truth |
+| 2026-12-25 | All other constants live in a `*_constants.dart` file in the same folder as the code that uses them | Easy to find, no loose constants inside classes |
 | 2026-12-25 | go_router, kept in `lib/navigation` | Owner's choice |
 | 2026-12-25 | SharedPreferences for storage | Owner's choice |
 | 2026-12-25 | `dev_config.json` is injected at build time and read through the `AppConfig` singleton | One place for dev values |
 | 2026-12-25 | Riverpod for state | Owner's choice |
 | 2026-12-25 | All state lives in `lib/providers`. Screens import only `providers.dart` | One separate layer, one import |
 | 2026-12-25 | `appLifecycleProvider` is the only app lifecycle listener | Owner asked for one manager |
+| 2026-12-25 | `lib/api/llm` (Gemini) and `lib/api/backend` stay separate and share only `ApiClient`. A service sends, a repo builds requests and reads answers | Owner's choice |
+| 2026-12-25 | The user adds the Gemini key in Settings, saved with `flutter_secure_storage` | The key is never in the code or `dev_config.json` |
+| 2026-12-25 | Gemini gets timeline frames and a text request, and returns a start and end time | Cheaper and faster than sending the video |
+| 2026-12-25 | `http` for network calls | Small, and enough for one API |
 | 2026-12-25 | `image_picker` and `video_player` for video | Owner's choice |
 | 2026-12-25 | `video_thumbnail` for timeline frames | Faster for the MVP, can be replaced later |
 

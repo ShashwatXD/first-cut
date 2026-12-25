@@ -1,6 +1,7 @@
 abstract final class AppRoutes {
   static const welcome = '/';
   static const editor = '/editor';
+  static const settings = '/settings';
 
   static const videoPathParameter = 'video';
 

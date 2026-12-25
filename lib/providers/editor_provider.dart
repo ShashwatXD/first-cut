@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import '../config/app_config.dart';
 import '../storage/preference_utils.dart';
 import 'app_lifecycle_provider.dart';
+import 'editor_constants.dart';
 import 'trim_range.dart';
 
 final editorControllerProvider = AsyncNotifierProvider.autoDispose
@@ -42,9 +43,6 @@ class EditorState {
 
 class EditorController extends AsyncNotifier<EditorState> {
   EditorController(this.videoPath);
-
-  /// The player can land slightly before the requested position.
-  static const _seekTolerance = Duration(milliseconds: 300);
 
   final String videoPath;
 
@@ -102,6 +100,17 @@ class EditorController extends AsyncNotifier<EditorState> {
     _playWhenVisible(current.video);
   }
 
+  /// Ignored if the user is dragging or already finished.
+  void applyTrim(Duration start, Duration end) {
+    final current = state.requireValue;
+    if (_isDragging || current.isFinished) return;
+    final trim = current.trim.withRange(start, end);
+    _updateTrim(trim, previewAt: trim.start);
+    _playWhenVisible(current.video);
+  }
+
+  void pause() => unawaited(state.requireValue.video.pause());
+
   void togglePlayback() {
     final video = state.requireValue.video;
     unawaited(video.value.isPlaying ? video.pause() : video.play());
@@ -144,7 +153,7 @@ class EditorController extends AsyncNotifier<EditorState> {
     final position = current.video.value.position;
     final isOutside =
         position >= current.trim.end ||
-        position < current.trim.start - _seekTolerance;
+        position < current.trim.start - EditorConstants.seekTolerance;
     if (isOutside) unawaited(_seekTo(current.trim.start));
   }
 

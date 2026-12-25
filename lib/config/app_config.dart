@@ -1,7 +1,3 @@
-/// Values injected at build time with
-/// `--dart-define-from-file=dev_config.json`.
-///
-/// They are compiled into the app, so never put a secret here.
 class AppConfig {
   const AppConfig._();
 
@@ -19,6 +15,12 @@ class AppConfig {
   Duration get minTrimLength => const Duration(
     milliseconds: int.fromEnvironment('MIN_TRIM_MS', defaultValue: 1000),
   );
+  String get geminiModel => const String.fromEnvironment(
+    'GEMINI_MODEL',
+    defaultValue: 'gemini-2.5-flash',
+  );
+
+  String get backendUrl => const String.fromEnvironment('BACKEND_URL');
 
   int get timelineFrameCount =>
       const int.fromEnvironment('TIMELINE_FRAME_COUNT', defaultValue: 10);

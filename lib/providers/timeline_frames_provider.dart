@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
 import '../config/app_config.dart';
+import 'editor_constants.dart';
 
 typedef TimelineRequest = ({String videoPath, Duration videoLength});
 
@@ -20,21 +21,19 @@ final timelineFramesProvider = StreamProvider.autoDispose
     });
 
 /// Times at the middle of [count] equal parts of the video.
-@visibleForTesting
 List<Duration> frameTimes(Duration videoLength, int count) => [
   for (var index = 0; index < count; index++)
     videoLength * ((index + 0.5) / count),
 ];
 
 Future<Uint8List?> _readFrame(String videoPath, Duration time) async {
-  const maxFrameHeight = 200;
   try {
     return await VideoThumbnail.thumbnailData(
       video: videoPath,
       timeMs: time.inMilliseconds,
-      maxHeight: maxFrameHeight,
+      maxHeight: EditorConstants.frameMaxHeight,
       imageFormat: ImageFormat.JPEG,
-      quality: 70,
+      quality: EditorConstants.frameQuality,
     );
   } on PlatformException catch (error) {
     debugPrint('Could not read the frame at $time: $error');

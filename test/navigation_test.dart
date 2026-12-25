@@ -1,4 +1,5 @@
 import 'package:first_cut/app.dart';
+import 'package:first_cut/features/settings/settings_screen.dart';
 import 'package:first_cut/navigation/app_router.dart';
 import 'package:first_cut/navigation/app_routes.dart';
 import 'package:first_cut/providers/providers.dart';
@@ -45,5 +46,20 @@ void main() {
     container.read(appRouterProvider).go(AppRoutes.editor);
     await tester.pumpAndSettle();
     expect(find.text('Pick a video'), findsOneWidget);
+  });
+
+  testWidgets('settings opens from the welcome screen', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: FirstCutApp()));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  });
+
+  testWidgets('a video can be picked before the entrance ends', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: FirstCutApp()));
+    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(button.onPressed, isNotNull);
+    expect(find.text('Pick a video').hitTestable(), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 }

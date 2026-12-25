@@ -32,4 +32,11 @@ void main() {
     expect(short.withStart(second).start, Duration.zero);
     expect(short.withEnd(Duration.zero).end, second ~/ 2);
   });
+
+  test('a suggested range replaces the old one and stays inside the video', () {
+    final trimmed = full.withStart(second * 6);
+    final suggested = trimmed.withRange(second * 2, second * 20);
+    expect(suggested.start, second * 2);
+    expect(suggested.end, second * 10);
+  });
 }

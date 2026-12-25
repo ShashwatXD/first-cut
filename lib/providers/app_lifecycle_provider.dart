@@ -6,7 +6,6 @@ final appLifecycleProvider =
       AppLifecycleManager.new,
     );
 
-
 class AppLifecycleManager extends Notifier<AppLifecycleState> {
   @override
   AppLifecycleState build() {

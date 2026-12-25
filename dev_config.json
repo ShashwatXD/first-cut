@@ -3,5 +3,7 @@
   "SHOW_DEBUG_BANNER": true,
   "MAX_VIDEO_SECONDS": 300,
   "MIN_TRIM_MS": 1000,
-  "TIMELINE_FRAME_COUNT": 10
+  "TIMELINE_FRAME_COUNT": 10,
+  "GEMINI_MODEL": "gemini-3.5-flash-lite",
+  "BACKEND_URL": ""
 }

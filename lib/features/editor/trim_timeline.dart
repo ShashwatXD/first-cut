@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -5,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import '../../config/app_config.dart';
 import '../../design/design.dart';
 import '../../providers/providers.dart';
+import 'shimmer.dart';
 
 enum _Handle { start, end }
 
@@ -14,6 +18,7 @@ class TrimTimeline extends StatefulWidget {
     required this.video,
     required this.trim,
     required this.frames,
+    required this.isCut,
     required this.onDragStart,
     required this.onStartMoved,
     required this.onEndMoved,
@@ -23,6 +28,9 @@ class TrimTimeline extends StatefulWidget {
   final VideoPlayerController video;
   final TrimRange trim;
   final List<Uint8List?> frames;
+
+  /// Turning this on plays the cut and stops further trimming.
+  final bool isCut;
   final VoidCallback onDragStart;
   final ValueChanged<Duration> onStartMoved;
   final ValueChanged<Duration> onEndMoved;
@@ -32,114 +40,250 @@ class TrimTimeline extends StatefulWidget {
   State<TrimTimeline> createState() => _TrimTimelineState();
 }
 
-class _TrimTimelineState extends State<TrimTimeline> {
-  _Handle _activeHandle = _Handle.start;
+class _TrimTimelineState extends State<TrimTimeline>
+    with SingleTickerProviderStateMixin {
+  static const _discard = Interval(0, 0.45, curve: AppMotion.leave);
+  static const _expand = Interval(0.25, 1, curve: AppMotion.settle);
+
+  late final AnimationController _cut = AnimationController(
+    vsync: this,
+    duration: AppMotion.cut,
+    value: widget.isCut ? 1 : 0,
+  );
+  _Handle? _activeHandle;
   double _grabOffset = 0;
+  bool _isAtLimit = false;
+
+  @override
+  void didUpdateWidget(TrimTimeline oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isCut == oldWidget.isCut) return;
+    if (!widget.isCut) {
+      _cut.value = 0;
+    } else if (MediaQuery.disableAnimationsOf(context)) {
+      _cut.value = 1;
+    } else {
+      _cut.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cut.dispose();
+    super.dispose();
+  }
 
   double _toX(Duration position, double width) =>
       width * position.inMicroseconds / widget.trim.videoLength.inMicroseconds;
 
   void _startDrag(double touchX, double width) {
+    if (widget.isCut) return;
     final startX = _toX(widget.trim.start, width);
     final endX = _toX(widget.trim.end, width);
     final isStartCloser = (touchX - startX).abs() < (touchX - endX).abs();
-    _activeHandle = isStartCloser ? _Handle.start : _Handle.end;
+    setState(() => _activeHandle = isStartCloser ? _Handle.start : _Handle.end);
     _grabOffset = touchX - (isStartCloser ? startX : endX);
     HapticFeedback.selectionClick();
     widget.onDragStart();
   }
 
   void _moveDrag(double touchX, double width) {
-    final position = widget.trim.videoLength * ((touchX - _grabOffset) / width);
+    final trim = widget.trim;
+    final position = trim.videoLength * ((touchX - _grabOffset) / width);
     switch (_activeHandle) {
       case _Handle.start:
+        _setAtLimit(trim.withStart(position).start != position);
         widget.onStartMoved(position);
       case _Handle.end:
+        _setAtLimit(trim.withEnd(position).end != position);
         widget.onEndMoved(position);
+      case null:
+        return;
     }
   }
 
+  void _setAtLimit(bool isAtLimit) {
+    if (isAtLimit == _isAtLimit) return;
+    if (isAtLimit) HapticFeedback.mediumImpact();
+    setState(() => _isAtLimit = isAtLimit);
+  }
+
   void _endDrag() {
+    if (_activeHandle == null) return;
+    setState(() {
+      _activeHandle = null;
+      _isAtLimit = false;
+    });
     HapticFeedback.selectionClick();
     widget.onDragEnd();
   }
 
   @override
   Widget build(BuildContext context) {
+    // The handles sit outside the kept part, so they never cover its frames.
+    const inset = AppSizes.trimHandleWidth;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final startX = _toX(widget.trim.start, width);
-        final endX = _toX(widget.trim.end, width);
-
+        final width = constraints.maxWidth - inset * 2;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onHorizontalDragStart: (details) =>
-              _startDrag(details.localPosition.dx, width),
+              _startDrag(details.localPosition.dx - inset, width),
           onHorizontalDragUpdate: (details) =>
-              _moveDrag(details.localPosition.dx, width),
+              _moveDrag(details.localPosition.dx - inset, width),
           onHorizontalDragEnd: (_) => _endDrag(),
           onHorizontalDragCancel: _endDrag,
-          child: SizedBox(
+          child: Container(
             height: AppSizes.timelineHeight,
-            child: Stack(
-              children: [
-                Positioned.fill(child: _FrameStrip(frames: widget.frames)),
-                _Shade(left: 0, width: startX),
-                _Shade(left: endX, width: width - endX),
-                ValueListenableBuilder(
-                  valueListenable: widget.video,
-                  builder: (context, value, child) => Positioned(
-                    left: _toX(
-                      value.position,
-                      width,
-                    ).clamp(startX, endX - AppSizes.playheadWidth),
-                    top: 0,
-                    bottom: 0,
-                    width: AppSizes.playheadWidth,
-                    child: child!,
-                  ),
-                  child: const ColoredBox(color: AppColors.textPrimary),
-                ),
-                Positioned(
-                  left: startX,
-                  width: endX - startX,
-                  top: 0,
-                  bottom: 0,
-                  child: const _TrimFrame(),
-                ),
-              ],
+            padding: const EdgeInsets.symmetric(horizontal: inset),
+            child: AnimatedBuilder(
+              animation: _cut,
+              builder: (context, _) => _buildLayers(width),
             ),
           ),
         );
       },
     );
   }
+
+  Widget _buildLayers(double width) {
+    final startX = _toX(widget.trim.start, width);
+    final endX = _toX(widget.trim.end, width);
+    final discarded = _discard.transform(_cut.value);
+    final expanded = _expand.transform(_cut.value);
+    final keptLeft = startX * (1 - expanded);
+    final keptRight = lerpDouble(endX, width, expanded)!;
+    final scale = (keptRight - keptLeft) / (endX - startX);
+    final slide = AppMotion.discardOffset * discarded;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        if (_cut.isDismissed) ...[
+          Positioned.fill(
+            child: _FrameStrip(
+              frames: widget.frames,
+              left: 0,
+              stripWidth: width,
+              width: width,
+            ),
+          ),
+          _Shade(left: 0, width: startX),
+          _Shade(left: endX, width: width - endX),
+        ] else ...[
+          for (final (left, right, offset) in [
+            (0.0, startX, -slide),
+            (endX, width, slide),
+          ])
+            Positioned(
+              left: left + offset,
+              width: right - left,
+              top: 0,
+              bottom: 0,
+              child: Opacity(
+                opacity: 1 - discarded,
+                child: _FrameStrip(
+                  frames: widget.frames,
+                  left: -left,
+                  stripWidth: width,
+                  width: right - left,
+                ),
+              ),
+            ),
+          Positioned(
+            left: keptLeft,
+            width: keptRight - keptLeft,
+            top: 0,
+            bottom: 0,
+            child: _FrameStrip(
+              frames: widget.frames,
+              left: -startX * scale,
+              stripWidth: width * scale,
+              width: keptRight - keptLeft,
+            ),
+          ),
+        ],
+        ValueListenableBuilder(
+          valueListenable: widget.video,
+          builder: (context, value, child) => Positioned(
+            left: (keptLeft + (_toX(value.position, width) - startX) * scale)
+                .clamp(
+                  keptLeft,
+                  math.max(keptLeft, keptRight - AppSizes.playheadWidth),
+                ),
+            top: 0,
+            bottom: 0,
+            width: AppSizes.playheadWidth,
+            child: child!,
+          ),
+          child: const ColoredBox(color: AppColors.textPrimary),
+        ),
+        if (discarded < 1)
+          Positioned(
+            left: keptLeft - AppSizes.trimHandleWidth,
+            width: keptRight - keptLeft + AppSizes.trimHandleWidth * 2,
+            top: 0,
+            bottom: 0,
+            child: Opacity(
+              opacity: 1 - discarded,
+              child: _TrimFrame(activeHandle: _activeHandle),
+            ),
+          ),
+        if (_isAtLimit)
+          Positioned(
+            left:
+                (_activeHandle == _Handle.start ? startX : endX) -
+                AppSizes.limitLineWidth / 2,
+            width: AppSizes.limitLineWidth,
+            top: -AppSizes.limitLineOverhang,
+            bottom: -AppSizes.limitLineOverhang,
+            child: const ColoredBox(color: AppColors.limit),
+          ),
+      ],
+    );
+  }
 }
 
+/// Shows the part of the strip that falls inside [width].
 class _FrameStrip extends StatelessWidget {
-  const _FrameStrip({required this.frames});
+  const _FrameStrip({
+    required this.frames,
+    required this.left,
+    required this.stripWidth,
+    required this.width,
+  });
 
   final List<Uint8List?> frames;
 
+  /// Where the full strip starts. Negative when its start is out of view.
+  final double left;
+  final double stripWidth;
+  final double width;
+
   @override
   Widget build(BuildContext context) {
+    final frameCount = AppConfig.instance.timelineFrameCount;
+    final frameWidth = stripWidth / frameCount;
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppSizes.radius),
-      child: ColoredBox(
-        color: AppColors.surface,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (
-              var index = 0;
-              index < AppConfig.instance.timelineFrameCount;
-              index++
-            )
-              Expanded(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: frames.length < frameCount
+                ? const Shimmer()
+                : const ColoredBox(color: AppColors.surface),
+          ),
+          for (var index = 0; index < frameCount; index++)
+            if (left + frameWidth * index < width &&
+                left + frameWidth * (index + 1) > 0)
+              Positioned(
+                key: ValueKey(index),
+                left: left + frameWidth * index,
+                width: frameWidth,
+                top: 0,
+                bottom: 0,
                 child: AnimatedSwitcher(
-                  duration: AppMotion.standard,
-                  switchInCurve: AppMotion.curve,
+                  duration: AppMotion.of(context, AppMotion.standard),
                   layoutBuilder: (current, previous) => Stack(
                     fit: StackFit.expand,
                     children: [...previous, ?current],
@@ -147,8 +291,7 @@ class _FrameStrip extends StatelessWidget {
                   child: _frameAt(index),
                 ),
               ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -156,7 +299,13 @@ class _FrameStrip extends StatelessWidget {
   Widget? _frameAt(int index) {
     final bytes = index < frames.length ? frames[index] : null;
     if (bytes == null) return null;
-    return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
+    // A frame wider than its picture repeats it instead of zooming in.
+    return Image.memory(
+      bytes,
+      fit: BoxFit.fitHeight,
+      repeat: ImageRepeat.repeatX,
+      gaplessPlayback: true,
+    );
   }
 }
 
@@ -179,24 +328,60 @@ class _Shade extends StatelessWidget {
 }
 
 class _TrimFrame extends StatelessWidget {
-  const _TrimFrame();
+  const _TrimFrame({required this.activeHandle});
+
+  final _Handle? activeHandle;
+
+  BorderSide _side(_Handle handle) => BorderSide(
+    color: AppColors.selection,
+    width: handle == activeHandle
+        ? AppSizes.trimHandleActiveWidth
+        : AppSizes.trimHandleWidth,
+  );
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSizes.radius),
-        border: const Border.symmetric(
-          horizontal: BorderSide(
-            color: AppColors.accent,
-            width: AppSizes.trimBorder,
-          ),
-          vertical: BorderSide(
-            color: AppColors.accent,
-            width: AppSizes.trimHandleWidth,
+    const edge = BorderSide(
+      color: AppColors.selection,
+      width: AppSizes.trimBorder,
+    );
+    final duration = AppMotion.of(context, AppMotion.quick);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        AnimatedContainer(
+          duration: duration,
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppSizes.radius),
+            border: Border(
+              top: edge,
+              bottom: edge,
+              left: _side(_Handle.start),
+              right: _side(_Handle.end),
+            ),
           ),
         ),
-      ),
+        for (final handle in _Handle.values)
+          Align(
+            alignment: handle == _Handle.start
+                ? Alignment.centerLeft
+                : Alignment.centerRight,
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Curves.easeOut,
+              width: AppSizes.trimGripWidth,
+              height: handle == activeHandle
+                  ? AppSizes.trimGripActiveHeight
+                  : AppSizes.trimGripHeight,
+              margin: const EdgeInsets.symmetric(
+                horizontal:
+                    (AppSizes.trimHandleWidth - AppSizes.trimGripWidth) / 2,
+              ),
+              color: AppColors.onSelection,
+            ),
+          ),
+      ],
     );
   }
 }

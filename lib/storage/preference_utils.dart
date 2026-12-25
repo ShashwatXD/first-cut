@@ -1,10 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-abstract final class PreferenceKeys {
-  static const isFirstCutDone = 'is_first_cut_done';
-}
+export 'storage_constants.dart' show PreferenceKeys;
 
-/// Call [init] once in `main` before using anything else here.
 abstract final class PreferenceUtils {
   static late SharedPreferences _preferences;
 

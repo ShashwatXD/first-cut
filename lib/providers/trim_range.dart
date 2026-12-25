@@ -32,6 +32,11 @@ class TrimRange {
   TrimRange withEnd(Duration newEnd) =>
       _copyWith(end: _clamp(newEnd, start + minLength, videoLength));
 
+  TrimRange withRange(Duration newStart, Duration newEnd) => TrimRange.full(
+    videoLength,
+    minLength: minLength,
+  ).withStart(newStart).withEnd(newEnd);
+
   TrimRange _copyWith({Duration? start, Duration? end}) => TrimRange._(
     start: start ?? this.start,
     end: end ?? this.end,
