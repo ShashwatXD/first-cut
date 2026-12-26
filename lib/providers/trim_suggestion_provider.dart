@@ -5,11 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_exception.dart';
 import '../api/llm/llm_repo.dart';
+import '../api/llm/tools/ai_tools.dart';
+import '../api/llm/tools/tool_handler.dart';
 import '../models/models.dart';
-import '../tools/editor_tools.dart';
-import '../tools/explain_edit_tool.dart';
-import '../tools/reply_tool.dart';
-import '../tools/tool_handler.dart';
 import 'ai_access.dart';
 import 'api_provider.dart';
 import 'chats_provider.dart';
@@ -127,12 +125,11 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
       phase: PromptPhase.finding,
       pendingTokens: estimatedTokens,
     );
-    final handler = ToolHandler(editorTools);
     final answer = await llmRepo.requestEdit(
       apiKey: apiKey,
       request: request,
-      tools: aiTools,
-      runTools: (calls) => _runTools(handler, edit, calls),
+      tools: [for (final tool in aiTools) tool.toJson()],
+      runTools: (calls) => ToolHandler.run(edit, calls),
       onUsage: (usage) {
         tokensUsed.add(usage.total);
         if (ref.mounted) state = state.copyWith(pendingTokens: 0);
@@ -172,28 +169,6 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
     if (last == null) return false;
     final steps = [...editor.undoSteps, editor.edit];
     return last.step >= steps.length || steps[last.step] != last.edit;
-  }
-
-  EditAnswer _runTools(
-    ToolHandler handler,
-    VideoEdit edit,
-    List<ToolCall> calls,
-  ) {
-    final edits = [
-      for (final call in calls)
-        if (!ExplainEditTool.isCalledBy(call) && !ReplyTool.isCalledBy(call))
-          call,
-    ];
-    if (edits.isEmpty) {
-      final reply = ReplyTool.read(calls.where(ReplyTool.isCalledBy));
-      if (reply.isEmpty) throw const ApiException(ApiFailure.noMatch);
-      return EditAnswer(edit: edit, reason: reply);
-    }
-    return ExplainEditTool.answer(
-      handler.run(edit, edits),
-      edits,
-      calls.where(ExplainEditTool.isCalledBy),
-    );
   }
 
   Future<UploadedVideo> _upload(

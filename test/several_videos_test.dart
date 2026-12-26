@@ -1,7 +1,6 @@
 import 'package:first_cut/providers/providers.dart';
 import 'package:first_cut/storage/preference_utils.dart';
-import 'package:first_cut/tools/editor_tools.dart';
-import 'package:first_cut/tools/tool_handler.dart';
+import 'package:first_cut/api/llm/tools/tool_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -91,9 +90,9 @@ void main() {
 
   group('AI tools', () {
     Timeline run(String tool, Map<String, dynamic> arguments) =>
-        ToolHandler(editorTools).run(VideoEdit(timeline: both), [
+        ToolHandler.run(VideoEdit(timeline: both), [
           ToolCall(id: '1', name: tool, arguments: arguments),
-        ]).timeline;
+        ]).edit.timeline;
 
     test('times count from the start of each video', () {
       final timeline = run('keep_parts', {

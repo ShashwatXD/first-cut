@@ -40,18 +40,26 @@ Gemini has several [tools](#ai-tools), and your finger has its own gestures. Eve
 
 The edit is only a list of times, and the original video is never changed. **Export** makes a new MP4 in the size of the first video, and fits the others inside it, with Media3 Transformer on Android and AVFoundation on iOS. On iOS, saving is in the share sheet. The save button on Android needs Android 10 or newer.
 
+## Built for a phone
+
+- **Export runs on the phone:** Swift with AVFoundation on iOS, Kotlin with Media3 on Android. No server is needed.
+- **Big files:** the app passes file paths, and the upload reads the video in small pieces, so the whole video is never in memory.
+- **You can leave the app:** on iPhone it asks for extra time to finish, and a notification says when the cut is ready. It shows only when the app is not in front.
+- **Touch:** drag, trim and pinch with your finger, with haptics. With Reduce Motion on, the animations are off or shorter.
+- **One undo:** an edit by hand and an edit by Gemini share the same history.
+
 ## Structure
 
 ```
 lib/
   api/          ApiClient, shared by both parts below
     llm/        Gemini: LlmService sends, LlmRepo builds and reads
+      tools/    everything that Gemini can call, and the handler that runs it
     backend/    BackendService for our own server, not used yet
   config/       AppConfig, values injected at build time
   models/       the app's data. VideoEdit is the cut, all exported from models.dart
   export/       VideoExporter, the bridge to the Kotlin and Swift code
   notifications/ WorkNotifier, tells the user about work in the background (iPhone)
-  tools/        the edits that Gemini can call
   design/       colours, spacing, sizes, motion, text styles, theme
   navigation/   routes and go_router setup
   providers/    Riverpod state, all exported from providers.dart
@@ -76,7 +84,7 @@ lib/
 
 ## AI tools
 
-All of them are in one list, `aiTools` in `lib/tools/editor_tools.dart`.
+All of them are in one list, `aiTools` in `lib/api/llm/tools/ai_tools.dart`.
 
 | Tool | What it does |
 |---|---|
@@ -91,7 +99,7 @@ Do not mix up the tool `keep_parts` with the Dart function `keepParts`. The tool
 
 1. The videos, each with a number. They are uploaded once, but count as tokens in every request.
 2. The last 6 messages with their tool calls, up to about 1,500 tokens.
-3. The parts that are kept now, and the clip that is selected.
+3. The clips in the cut now, the selected clip, the playhead, and if the last AI edit was undone.
 4. The new request.
 
 ## AI limits

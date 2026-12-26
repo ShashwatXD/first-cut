@@ -1,6 +1,6 @@
+import 'package:first_cut/api/api_exception.dart';
+import 'package:first_cut/api/llm/tools/tool_handler.dart';
 import 'package:first_cut/models/models.dart';
-import 'package:first_cut/tools/editor_tools.dart';
-import 'package:first_cut/tools/tool_handler.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -11,7 +11,6 @@ void main() {
     minLength: second,
   );
   final full = VideoEdit(timeline: timeline);
-  final handler = ToolHandler(editorTools);
 
   ToolCall removePart(num start, num end) => ToolCall(
     id: 'call-1',
@@ -20,7 +19,7 @@ void main() {
   );
 
   test('a tool gives the same result as the function it calls', () {
-    final edited = handler.run(full, [
+    final edited = ToolHandler.run(full, [
       const ToolCall(
         id: 'call-1',
         name: 'keep_parts',
@@ -33,7 +32,7 @@ void main() {
       ),
     ]);
     expect(
-      edited,
+      edited.edit,
       full.copyWith(
         timeline: timeline.keepParts([
           TimeRange(start: second, end: second * 3.5),
@@ -59,21 +58,62 @@ void main() {
         ],
       },
     );
-    final edited = handler.run(full, [keepParts('warm')]).timeline.parts;
+    final edited = ToolHandler.run(full, [
+      keepParts('warm'),
+    ]).edit.timeline.parts;
     expect(edited.first.start, second * 6);
     expect(edited.last.effect, PartEffect.warm);
     expect(edited.last.transition, PartTransition.fadeBlack);
     expect(
-      () => handler.run(full, [keepParts('sparkles')]),
+      () => ToolHandler.run(full, [keepParts('sparkles')]),
       throwsA(isA<ToolCallException>()),
     );
   });
 
   test('runs several calls in order', () {
-    final edited = handler.run(full, [removePart(0, 2), removePart(8, 10)]);
-    expect(edited.timeline.parts, [
+    final edited = ToolHandler.run(full, [removePart(0, 2), removePart(8, 10)]);
+    expect(edited.edit.timeline.parts, [
       TimeRange(start: second * 2, end: second * 8),
     ]);
+  });
+
+  test('an edit and its explanation can come in any order', () {
+    const explain = ToolCall(
+      id: 'call-2',
+      name: 'explain_edit',
+      arguments: {
+        'reason': 'The start is gone.',
+        'suggestions': ['Remove the end'],
+      },
+    );
+    final remove = removePart(0, 2);
+    for (final calls in [
+      [remove, explain],
+      [explain, remove],
+    ]) {
+      final answer = ToolHandler.run(full, calls);
+      expect(answer.calls, [remove]);
+      expect(answer.reason, 'The start is gone.');
+      expect(answer.suggestions, ['Remove the end']);
+    }
+    // Nothing was edited, so the words would not be true.
+    expect(
+      () => ToolHandler.run(full, [explain]),
+      throwsA(isA<ApiException>()),
+    );
+  });
+
+  test('a reply changes nothing', () {
+    ToolCall reply(String text) =>
+        ToolCall(id: 'call-1', name: 'reply', arguments: {'text': text});
+    final answer = ToolHandler.run(full, [reply('A ball jumps.')]);
+    expect(answer.isReply, isTrue);
+    expect(answer.reason, 'A ball jumps.');
+    expect(answer.edit, full);
+    expect(
+      () => ToolHandler.run(full, [reply(' ')]),
+      throwsA(isA<ApiException>()),
+    );
   });
 
   test('stops an answer that asks for too much', () {
@@ -89,7 +129,10 @@ void main() {
       [manyParts],
       [removePart(0, 1e300)],
     ]) {
-      expect(() => handler.run(full, calls), throwsA(isA<ToolCallException>()));
+      expect(
+        () => ToolHandler.run(full, calls),
+        throwsA(isA<ToolCallException>()),
+      );
     }
   });
 
@@ -101,7 +144,7 @@ void main() {
     ];
     for (final call in badCalls) {
       expect(
-        () => handler.run(full, [removePart(0, 2), call]),
+        () => ToolHandler.run(full, [removePart(0, 2), call]),
         throwsA(isA<ToolCallException>()),
         reason: call.name,
       );

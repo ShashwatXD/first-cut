@@ -1,7 +1,7 @@
-import '../models/models.dart';
-import '../models/time_range_constants.dart';
+import '../../../models/models.dart';
+import '../../../models/time_range_constants.dart';
 
-abstract final class EditorToolConstants {
+abstract final class ToolConstants {
   static const maxCalls = 20;
   static const maxParts = 50;
 

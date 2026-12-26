@@ -41,7 +41,7 @@ Add a line here only after the owner approves it.
 | 2026-12-25 | The user adds the Gemini key in Settings, saved with `flutter_secure_storage` | The key is never in the code or `dev_config.json` |
 | 2026-12-25 | All data types that more than one layer uses live in `lib/models`. They hold no icons, colours or widgets | Owner's choice, easy to find |
 | 2026-12-25 | `Timeline.keepParts` in `lib/models` is the one function behind every edit. The UI and the AI tools both use it, and `EditorController.apply` shows the result | One source of truth, one undo history |
-| 2026-12-25 | Gemini edits only through the tools in `lib/tools`. A tool calls a `Timeline` function and holds no editing rules | A new edit needs one function and one tool |
+| 2026-12-25 | Gemini edits only through the tools in `lib/api/llm/tools`. A tool calls a `Timeline` function and holds no editing rules | A new edit needs one function and one tool |
 | 2026-12-26 | Gemini gets the video itself through the Gemini Files API, not frames made by us | Fewer tokens, and it hears the audio |
 | 2026-12-25 | `VideoEdit` holds the cut. The UI, the AI tools and undo all work on it | One source of truth |
 | 2026-12-25 | Cut makes a real MP4 in the original size, through our own platform channel in `lib/export`. Android uses Media3 Transformer, iOS uses AVFoundation | Owner's choice |
@@ -56,7 +56,7 @@ Add a line here only after the owner approves it.
 | 2026-12-26 | Colour numbers for effects live only in `PartEffect`. The preview and both exporters use them | The video looks like the preview |
 | 2026-12-26 | A project can have several videos. They share one line of time in `Timeline.videos`, a new one goes to the end, and a clip never crosses from one video into another. The first video sets the size | Owner asked for it, and `keepParts` stays the one edit function |
 | 2026-12-26 | Gemini gets the last messages and tool calls as text, with a limit in `EditRequestConstants`. The chat is saved with the project and opens as a panel in the editor | It understands "a bit shorter", and works after a restart |
-| 2026-12-26 | `aiTools` in `lib/tools/editor_tools.dart` is the one list of everything Gemini can call | Owner's choice, one source of truth |
+| 2026-12-26 | `aiTools` in `lib/api/llm/tools/ai_tools.dart` is the one list of everything Gemini can call. All tools have one shape, and `ToolHandler` runs them | Owner's choice, one source of truth |
 
 ## Flutter rules
 

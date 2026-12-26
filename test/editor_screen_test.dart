@@ -757,7 +757,8 @@ void main() {
             answer: EditAnswer(
               edit: edit,
               calls: calls,
-              reason: reason,
+              explanation: reason,
+              reply: reason,
               suggestions: suggestions,
             ),
           ),

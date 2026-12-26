@@ -250,7 +250,7 @@ Gemini sends no video, only two tool calls:
 
 1. `LlmRepo` reads every step of type `function_call`.
 2. `ToolHandler` runs `keep_parts`. `Timeline.keepParts` checks the times and gives one clip, 0 to 10 seconds, with `PartEffect.blackAndWhite`.
-3. `ExplainEditTool` reads the reason and the suggestions.
+3. `ToolHandler` runs `explain_edit`, which adds the reason and the suggestions to the answer.
 4. `EditorController.apply` shows the new cut as one undo step.
 5. The chat saves the request, the reply and the tool call.
 
