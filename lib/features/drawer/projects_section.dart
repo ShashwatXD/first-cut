@@ -9,9 +9,14 @@ import 'drawer_constants.dart';
 import 'drawer_tile.dart';
 
 class ProjectsSection extends ConsumerStatefulWidget {
-  const ProjectsSection({super.key, required this.onOpenChat});
+  const ProjectsSection({
+    super.key,
+    required this.onOpenChat,
+    required this.onNewProject,
+  });
 
   final ValueChanged<Chat> onOpenChat;
+  final VoidCallback onNewProject;
 
   @override
   ConsumerState<ProjectsSection> createState() => _ProjectsSectionState();
@@ -42,6 +47,13 @@ class _ProjectsSectionState extends ConsumerState<ProjectsSection> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_isOpen)
+                  DrawerTile.icon(
+                    icon: DrawerConstants.newProject.icon,
+                    label: DrawerConstants.newProject.label,
+                    isLit: true,
+                    onTap: widget.onNewProject,
+                  ),
                 if (_isOpen && chats.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(AppSpacing.medium),
@@ -54,7 +66,7 @@ class _ProjectsSectionState extends ConsumerState<ProjectsSection> {
                   for (final chat in chats.take(DrawerConstants.shownChats))
                     DrawerTile.icon(
                       icon: AppIcons.chat,
-                      label: chat.title,
+                      label: chat.title ?? DrawerConstants.untitled,
                       isLit: true,
                       onTap: () => widget.onOpenChat(chat),
                     ),

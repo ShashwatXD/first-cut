@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design/design.dart';
+import 'keyboard.dart';
 import 'prompt_constants.dart';
 
 class PromptField extends StatelessWidget {
@@ -32,9 +33,7 @@ class PromptField extends StatelessWidget {
           ? TextInputAction.done
           : TextInputAction.send,
       onSubmitted: (_) => onSend?.call(),
-      onTapOutside: onSend == null
-          ? (_) => FocusScope.of(context).unfocus()
-          : null,
+      onTapOutside: (_) => hideKeyboard(),
       style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w400),
       cursorColor: AppColors.selection,
       decoration: InputDecoration.collapsed(

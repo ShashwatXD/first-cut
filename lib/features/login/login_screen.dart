@@ -26,7 +26,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _logIn() async {
     final name = _nameField.text.trim();
     if (name.isEmpty) return;
-    FocusScope.of(context).unfocus();
+    hideKeyboard();
     await ref.read(userProvider.notifier).logIn(name);
   }
 

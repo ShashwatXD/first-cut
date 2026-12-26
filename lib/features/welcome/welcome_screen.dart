@@ -73,22 +73,35 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
   }
 
   Future<void> _pickVideo() async {
+    final videoPath = await _askForVideo();
+    if (!mounted || videoPath == null) return;
+    setState(() => _videoPath = videoPath);
+  }
+
+  /// Opens the editor to edit by hand. The prompt on this screen stays here.
+  Future<void> _startProject() async {
+    final videoPath = await _askForVideo();
+    if (!mounted || videoPath == null) return;
+    context.push(AppRoutes.editorFor(videoPath));
+  }
+
+  Future<String?> _askForVideo() async {
+    if (_isPicking) return null;
     setState(() => _isPicking = true);
     try {
       final videoPath = await ref.read(videoPickerProvider).pickFromGallery();
-      if (!mounted || videoPath == null) return;
-      HapticFeedback.selectionClick();
-      setState(() => _videoPath = videoPath);
+      if (videoPath != null) HapticFeedback.selectionClick();
+      return videoPath;
     } on PlatformException {
-      if (!mounted) return;
-      showMessage(context, FeedbackConstants.galleryFailed);
+      if (mounted) showMessage(context, FeedbackConstants.galleryFailed);
+      return null;
     } finally {
       if (mounted) setState(() => _isPicking = false);
     }
   }
 
   Future<void> _openEditor(String videoPath) async {
-    FocusScope.of(context).unfocus();
+    hideKeyboard();
     if (!MediaQuery.disableAnimationsOf(context)) _leaving.forward();
     await context.push(
       AppRoutes.editorFor(videoPath, prompt: _promptField.text.trim()),
@@ -128,13 +141,13 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
       child: Scaffold(
         backgroundColor: AppColors.editorBackground,
         extendBodyBehindAppBar: true,
-        drawer: const AppDrawer(),
+        drawer: AppDrawer(onNewProject: _startProject),
         // Android keeps the outermost edge for its own back swipe.
         drawerEdgeDragWidth:
             MediaQuery.systemGestureInsetsOf(context).left +
             AppSizes.drawerSwipeEdge,
         onDrawerChanged: (isOpen) {
-          if (isOpen) FocusScope.of(context).unfocus();
+          if (isOpen) hideKeyboard();
         },
         appBar: AppBar(scrolledUnderElevation: 0),
         body: AnimatedContainer(

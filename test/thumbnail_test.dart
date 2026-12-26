@@ -18,10 +18,15 @@ void main() {
   final messenger =
       TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   final provider = thumbnailProvider('/video.mp4');
-  final cut = Timeline.full(second * 10, minLength: second).keepParts([
-    TimeRange(start: second * 2, end: second * 4),
-    TimeRange(start: second * 6, end: second * 8),
-  ]);
+  final cut =
+      Timeline.full(
+        videoPath: '/video.mp4',
+        second * 10,
+        minLength: second,
+      ).keepParts([
+        TimeRange(start: second * 2, end: second * 4),
+        TimeRange(start: second * 6, end: second * 8),
+      ]);
   late List<Map<Object?, Object?>> reads;
   late ProviderContainer container;
 

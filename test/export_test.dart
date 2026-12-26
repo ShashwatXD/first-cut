@@ -15,10 +15,15 @@ void main() {
   final messenger =
       TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   final provider = exportProvider(_videoPath);
-  final timeline = Timeline.full(_second * 10, minLength: _second).keepParts([
-    TimeRange(start: _second, end: _second * 3),
-    TimeRange(start: _second * 6, end: _second * 8),
-  ]);
+  final timeline =
+      Timeline.full(
+        videoPath: '/video.mp4',
+        _second * 10,
+        minLength: _second,
+      ).keepParts([
+        TimeRange(start: _second, end: _second * 3),
+        TimeRange(start: _second * 6, end: _second * 8),
+      ]);
   late ProviderContainer container;
   late List<MethodCall> calls;
   late Completer<Object?> answer;
@@ -44,9 +49,24 @@ void main() {
     expect(calls.single.arguments, {
       'path': _videoPath,
       'parts': [
-        {'startMs': 1000, 'endMs': 3000},
-        {'startMs': 6000, 'endMs': 8000},
+        {
+          'path': _videoPath,
+          'startMs': 1000,
+          'endMs': 3000,
+          'coverIn': 0,
+          'coverOut': 0,
+          'colors': PartEffect.none.matrix,
+        },
+        {
+          'path': _videoPath,
+          'startMs': 6000,
+          'endMs': 8000,
+          'coverIn': 0,
+          'coverOut': 0,
+          'colors': PartEffect.none.matrix,
+        },
       ],
+      'coverMs': 300,
     });
 
     await messenger.handlePlatformMessage(

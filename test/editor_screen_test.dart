@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:first_cut/api/api_exception.dart';
 import 'package:first_cut/config/app_config.dart';
 import 'package:first_cut/design/design.dart';
+import 'package:first_cut/features/editor/edit_panel.dart';
 import 'package:first_cut/features/editor/editor_screen.dart';
 import 'package:first_cut/features/editor/prompt_error_card.dart';
 import 'package:first_cut/features/editor/prompt_progress.dart';
-import 'package:first_cut/features/editor/trim_timeline.dart';
+import 'package:first_cut/features/editor/clip_timeline.dart';
+import 'package:first_cut/notifications/work_notifier.dart';
 import 'package:first_cut/providers/providers.dart';
 import 'package:first_cut/storage/preference_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,51 +20,48 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
 const _videoPath = '/video.mp4';
+const _addedPath = '/added.mp4';
 
 class _FakeEditor extends EditorController {
-  _FakeEditor() : super(_videoPath);
+  _FakeEditor() : super(_videoPath) {
+    players[_addedPath] = VideoPlayerController.asset('unused')
+      ..value = const VideoPlayerValue(duration: Duration(seconds: 5));
+  }
 
   @override
   Future<EditorState> build() async => EditorState(
-    video: VideoPlayerController.asset('unused'),
+    video: players[_videoPath] = VideoPlayerController.asset('unused'),
+    frameRatio: 1,
     edit: VideoEdit(
       timeline: Timeline.full(
+        videoPath: '/video.mp4',
         const Duration(seconds: 10),
         minLength: const Duration(seconds: 1),
       ),
     ),
+    playhead: playhead,
   );
+}
+
+class _FakePicker extends VideoPicker {
+  _FakePicker(this.path);
+
+  final String? path;
 
   @override
-  void startDrag() {}
-
-  @override
-  Future<void> endDrag() async {}
-
-  @override
-  void moveStart(Duration position) =>
-      _setTrim(state.requireValue.timeline.withStart(position));
-
-  @override
-  void moveEnd(Duration position) =>
-      _setTrim(state.requireValue.timeline.withEnd(position));
-
-  void _setTrim(Timeline trim) {
-    final current = state.requireValue;
-    state = AsyncData(
-      current.copyWith(edit: current.edit.copyWith(timeline: trim)),
-    );
-  }
+  Future<String?> pickFromGallery() async => path;
 }
 
 class _FakeSuggestion extends TrimSuggestionController {
   _FakeSuggestion(this.answer) : super(_videoPath);
 
   final Completer<void> answer;
+  TimeRange? selectedPart;
 
   @override
-  Future<void> suggest(String prompt) async {
-    state = const PromptStatus(phase: PromptPhase.finding, totalFrames: 12);
+  Future<void> suggest(String prompt, {TimeRange? selectedPart}) async {
+    this.selectedPart = selectedPart;
+    state = const PromptStatus(phase: PromptPhase.finding);
     try {
       await answer.future;
       state = state.copyWith(phase: PromptPhase.done);
@@ -109,18 +109,44 @@ class _FakeExporter extends VideoExporter {
   Future<void> share(ExportedVideo video, {Rect? origin}) async => shareCount++;
 }
 
+class _FakeNotifier extends WorkNotifier {
+  final List<WorkNotice> notices = [];
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<void> requestPermission() async {}
+
+  @override
+  Future<void> show(WorkNotice notice) async => notices.add(notice);
+
+  @override
+  Future<void> clear() async {}
+
+  @override
+  Future<void> beginBackgroundTime(Future<void> Function() onTimeUp) async {}
+
+  @override
+  Future<void> endBackgroundTime() async {}
+}
+
 Future<void> _pumpEditor(
   WidgetTester tester, {
   int? frameCount,
   Completer<void>? answer,
   VideoExporter? exporter,
+  WorkNotifier? notifier,
   String prompt = '',
+  String? pickedVideo,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         editorControllerProvider(_videoPath).overrideWith(_FakeEditor.new),
+        videoPickerProvider.overrideWithValue(_FakePicker(pickedVideo)),
         videoExporterProvider.overrideWithValue(exporter ?? _FakeExporter()),
+        if (notifier != null) workNotifierProvider.overrideWithValue(notifier),
         trimSuggestionProvider(
           _videoPath,
         ).overrideWith(() => _FakeSuggestion(answer ?? Completer())),
@@ -143,9 +169,13 @@ Future<void> _pumpEditor(
   await tester.pump(AppMotion.standard);
 }
 
-Finder _limitLine() => find.byWidgetPredicate(
-  (widget) => widget is ColoredBox && widget.color == AppColors.limit,
-);
+EditorController _editorOf(WidgetTester tester) => ProviderScope.containerOf(
+  tester.element(find.byType(EditorScreen)),
+).read(editorControllerProvider(_videoPath).notifier);
+
+List<TimeRange> _partsOf(WidgetTester tester) =>
+    // ignore: invalid_use_of_protected_member
+    _editorOf(tester).state.requireValue.timeline.parts;
 
 void main() {
   setUp(() async {
@@ -154,31 +184,322 @@ void main() {
     await PreferenceUtils.init();
   });
 
-  testWidgets('dragging past the shortest cut shows the limit', (tester) async {
-    await _pumpEditor(tester);
-    final timeline = tester.getRect(find.byType(TrimTimeline));
-    final drag = await tester.startGesture(timeline.centerLeft);
-    await drag.moveBy(const Offset(40, 0));
-    await drag.moveBy(const Offset(60, 0));
-    await tester.pump();
-    expect(_limitLine(), findsNothing);
+  const second = Duration(seconds: 1);
 
-    await drag.moveBy(Offset(timeline.width, 0));
+  Future<void> splitAt(WidgetTester tester, Duration keptTime) async {
+    _editorOf(tester).scrubTo(keptTime);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Split'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('dragging past the shortest clip shows the limit', (
+    tester,
+  ) async {
+    await _pumpEditor(tester);
+    await tester.tap(find.bySemanticsLabel('Clip 1'));
     await tester.pump();
-    expect(_limitLine(), findsOneWidget);
-    expect(find.text('9.0s'), findsOneWidget);
+    final timeline = tester.getRect(find.byType(ClipTimeline));
+    final edge = Offset(timeline.center.dx - 10, timeline.center.dy);
+    Finder limit() => find.byWidgetPredicate(
+      (widget) =>
+          widget is Container &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration! as BoxDecoration).color == AppColors.limit,
+    );
+    final drag = await tester.startGesture(edge);
+    await drag.moveBy(const Offset(30, 0));
+    await drag.moveBy(const Offset(AppSizes.secondWidth * 2, 0));
+    await tester.pump();
+    expect(limit(), findsNothing);
+    expect(_partsOf(tester).single.start, greaterThan(second));
+
+    await drag.moveBy(const Offset(AppSizes.secondWidth * 20, 0));
+    await tester.pump();
+    expect(limit(), findsOneWidget);
+    expect(_partsOf(tester).single.start, second * 9);
 
     await drag.up();
     await tester.pumpAndSettle();
-    expect(_limitLine(), findsNothing);
+    expect(limit(), findsNothing);
+  });
+
+  testWidgets('scrolling the timeline moves the playhead', (tester) async {
+    await _pumpEditor(tester);
+    final timeline = find.byType(ClipTimeline);
+    await tester.timedDrag(
+      timeline,
+      const Offset(-AppSizes.secondWidth * 3, 0),
+      const Duration(seconds: 1),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('0:02 / 0:10'), findsOneWidget);
+  });
+
+  testWidgets('split, then delete the clip that was tapped', (tester) async {
+    await _pumpEditor(tester);
+    await splitAt(tester, second * 4);
+    expect(find.bySemanticsLabel('Clip 2'), findsOneWidget);
+
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(_partsOf(tester).length, 2);
+
+    await tester.tapAt(
+      tester.getTopLeft(find.bySemanticsLabel('Clip 1')) +
+          const Offset(130, 10),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Clip 1 · 4.0s'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(_partsOf(tester).single.start, second * 4);
+
+    await tester.tap(find.bySemanticsLabel('Undo'));
+    await tester.pumpAndSettle();
+    expect(_partsOf(tester).length, 2);
+  });
+
+  testWidgets('holding a clip and dragging it changes the order', (
+    tester,
+  ) async {
+    await _pumpEditor(tester);
+    await splitAt(tester, second * 4);
+    final timeline = tester.getRect(find.byType(ClipTimeline));
+    final drag = await tester.startGesture(
+      timeline.center - const Offset(60, 0),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await drag.moveTo(timeline.centerRight - const Offset(5, 0));
+    await tester.pumpAndSettle();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(_partsOf(tester).map((part) => part.start), [
+      second * 4,
+      Duration.zero,
+    ]);
+  });
+
+  testWidgets('a transition and an effect are picked while the video shows', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    await _pumpEditor(tester);
+    await splitAt(tester, second * 4);
+    await tester.ensureVisible(find.text('Transition'));
+    await tester.tap(find.text('Transition'));
+    await tester.pumpAndSettle();
+    expect(find.text('Clip 1 to clip 2'), findsOneWidget);
+    expect(find.byType(ClipTimeline), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Fade'));
+    await tester.pumpAndSettle();
+    expect(_partsOf(tester)[1].transition, PartTransition.fadeBlack);
+    await tester.tap(find.bySemanticsLabel('Done'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditPanel), findsNothing);
+
+    _editorOf(tester).scrubTo(second * 6);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Effect'));
+    await tester.tap(find.text('Effect'));
+    await tester.pumpAndSettle();
+    expect(find.text('Clip 2 · 6.0s'), findsOneWidget);
+    expect(
+      tester.getSize(
+        find.descendant(
+          of: find.byType(EffectCard).first,
+          matching: find.byType(ColorFiltered),
+        ),
+      ),
+      const Size.square(AppSizes.optionCard),
+    );
+    await tester.tap(find.text('Warm'));
+    await tester.pumpAndSettle();
+    expect(_partsOf(tester)[1].effect, PartEffect.warm);
+    expect(_partsOf(tester)[0].effect, PartEffect.none);
+    expect(tester.takeException(), isNull);
+
+    await tester.fling(find.byType(EditPanel), const Offset(0, 80), 800);
+    await tester.pumpAndSettle();
+    expect(find.byType(EditPanel), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('back goes one step at a time before it leaves', (tester) async {
+    await _pumpEditor(tester);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    Future<void> goBack() async {
+      await navigator.maybePop();
+      await tester.pump();
+      await tester.pump(AppMotion.cut);
+    }
+
+    addTearDown(tester.view.reset);
+    await tester.showKeyboard(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    await tester.pump();
+    await goBack();
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(find.byType(EditorScreen), findsOneWidget);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+
+    await tester.tap(find.text('Effect'));
+    await tester.pumpAndSettle();
+    await goBack();
+    expect(find.byType(EditPanel), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'the jump');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await tester.pump();
+    await tester.pump(AppMotion.standard);
+    await goBack();
+    expect(find.text('the jump'), findsOneWidget);
+    expect(find.bySemanticsLabel('Stop'), findsNothing);
+
+    await tester.tap(find.text('Export'));
+    await tester.pump();
+    await tester.pump(AppMotion.cut);
+    await goBack();
+    expect(find.text('Split'), findsOneWidget);
+    expect(find.byType(EditorScreen), findsOneWidget);
+  });
+
+  testWidgets('a tap outside the AI field closes the keyboard', (tester) async {
+    await _pumpEditor(tester);
+    await tester.showKeyboard(find.byType(TextField));
+    await tester.tap(find.byType(ClipTimeline));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
+
+  testWidgets('the plus at the end adds a clip, and effects show on clips', (
+    tester,
+  ) async {
+    await _pumpEditor(tester, pickedVideo: _addedPath);
+    _editorOf(tester).scrubTo(second * 10);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Add a clip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Up to 4:50 more fits in this project.'), findsOneWidget);
+    await tester.tap(find.text('Choose a video'));
+    await tester.pumpAndSettle();
+    expect(_partsOf(tester), hasLength(2));
+    expect(_partsOf(tester).last.length, second * 5);
+
+    _editorOf(tester).setEffect(1, PartEffect.warm);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(ClipTimeline),
+        matching: find.text('Warm'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('undoing the split closes its open panel', (tester) async {
+    await _pumpEditor(tester);
+    await splitAt(tester, second * 4);
+    await tester.tap(find.text('Transition'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditPanel), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the AI hears about the clip that is selected', (tester) async {
+    await _pumpEditor(tester);
+    await splitAt(tester, second * 4);
+    await tester.tapAt(
+      tester.getCenter(find.byType(ClipTimeline)) + const Offset(60, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'make it warm');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await tester.pump();
+    await tester.pump(AppMotion.standard);
+    final suggestion =
+        ProviderScope.containerOf(
+              tester.element(find.byType(EditorScreen)),
+            ).read(trimSuggestionProvider(_videoPath).notifier)
+            as _FakeSuggestion;
+    expect(suggestion.selectedPart?.start, second * 4);
+  });
+
+  testWidgets('the selected clip is a chip that can be taken off', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    await _pumpEditor(tester);
+    await splitAt(tester, second * 4);
+    await tester.tapAt(
+      tester.getCenter(find.byType(ClipTimeline)) + const Offset(60, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Clip 2 · 6.0s'), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 253);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.bySemanticsLabel('Unselect clip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Clip 2 · 6.0s'), findsNothing);
+    expect(find.text('Ask the AI to edit…'), findsOneWidget);
+  });
+
+  testWidgets('the editor fits a small phone', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    await _pumpEditor(tester);
+    await splitAt(tester, second * 4);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Split').hitTestable(), findsOneWidget);
+    expect(find.byType(TextField).hitTestable(), findsOneWidget);
   });
 
   Future<void> cutVideo(WidgetTester tester) async {
-    await tester.tap(find.text('Cut'));
+    await tester.tap(find.text('Export'));
     await tester.pump();
     await tester.pump(AppMotion.cut);
     await tester.pump(AppMotion.cut);
   }
+
+  testWidgets('a cut that ends in the background tells the user', (
+    tester,
+  ) async {
+    Future<void> sendLifecycle(AppLifecycleState state) =>
+        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'flutter/lifecycle',
+          const StringCodec().encodeMessage('$state'),
+          (_) {},
+        );
+    final exporter = _FakeExporter();
+    final notifier = _FakeNotifier();
+    await _pumpEditor(tester, exporter: exporter, notifier: notifier);
+    await cutVideo(tester);
+    expect(notifier.notices, isEmpty);
+
+    await sendLifecycle(AppLifecycleState.paused);
+    exporter.finish();
+    await tester.idle();
+    expect(notifier.notices, [WorkNotice.processing, WorkNotice.done]);
+
+    await sendLifecycle(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Share'), findsOneWidget);
+  });
 
   testWidgets('cutting makes a video that can be saved and shared', (
     tester,
@@ -207,7 +528,7 @@ void main() {
     await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
     expect(exporter.cancelCount, 1);
-    expect(find.text('Cut'), findsOneWidget);
+    expect(find.text('Export'), findsOneWidget);
   });
 
   testWidgets('the finished cut fits a small phone', (tester) async {
@@ -216,7 +537,7 @@ void main() {
     addTearDown(tester.view.reset);
     final exporter = _FakeExporter()..finish();
     await _pumpEditor(tester, exporter: exporter);
-    await tester.tap(find.text('Cut'));
+    await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Share').hitTestable(), findsOneWidget);
@@ -247,15 +568,11 @@ void main() {
     }
 
     await expectStep(
-      const PromptStatus(
-        phase: PromptPhase.reading,
-        readFrames: 1,
-        totalFrames: 12,
-      ),
-      'Reading frame 2 of 12',
+      const PromptStatus(phase: PromptPhase.uploading, uploadProgress: 0.42),
+      'Sending your video 42%',
     );
     await expectStep(
-      const PromptStatus(phase: PromptPhase.fixing, totalFrames: 12),
+      const PromptStatus(phase: PromptPhase.fixing),
       'That cut did not fit, trying again',
     );
   });
@@ -432,6 +749,6 @@ void main() {
     await _pumpEditor(tester);
     await sendPrompt(tester);
     expect(tester.takeException(), isNull);
-    expect(find.text('Cut'), findsNothing);
+    expect(find.text('Split'), findsNothing);
   });
 }

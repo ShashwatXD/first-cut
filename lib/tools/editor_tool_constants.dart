@@ -1,3 +1,4 @@
+import '../models/models.dart';
 import '../models/time_range_constants.dart';
 
 abstract final class EditorToolConstants {
@@ -6,12 +7,13 @@ abstract final class EditorToolConstants {
 
   static const keepParts = 'keep_parts';
   static const keepPartsDescription =
-      'Keeps only the given parts of the video and removes everything else. '
-      'It replaces what is kept now. Call it once, with every part to keep.';
+      'Keeps only the given parts of the videos and removes everything else. '
+      'It replaces what is kept now. Call it once, with every part to keep. '
+      'They play in the order of the list. Two parts that touch make a split.';
 
   static const removePart = 'remove_part';
   static const removePartDescription =
-      'Removes one part of the video and closes the gap. Call it once for '
+      'Removes one part of a video and closes the gap. Call it once for '
       'each part to remove.';
 
   static const explainEdit = 'explain_edit';
@@ -46,21 +48,54 @@ abstract final class EditorToolConstants {
 
   static const parts = 'parts';
 
+  static const video = 'video';
+  static const _videoSchema = {
+    'type': 'integer',
+    'description': 'The number of the video that the part is from.',
+  };
+
   static const timeRangeSchema = {
     'type': 'object',
     'properties': {
+      video: _videoSchema,
       TimeRangeConstants.startSeconds: {'type': 'number'},
       TimeRangeConstants.endSeconds: {'type': 'number'},
     },
     'required': [
+      video,
       TimeRangeConstants.startSeconds,
       TimeRangeConstants.endSeconds,
     ],
   };
-  static const timeRangesSchema = {
+  static final partSchema = {
     'type': 'object',
     'properties': {
-      parts: {'type': 'array', 'items': timeRangeSchema, 'maxItems': maxParts},
+      video: _videoSchema,
+      TimeRangeConstants.startSeconds: {'type': 'number'},
+      TimeRangeConstants.endSeconds: {'type': 'number'},
+      TimeRangeConstants.transition: {
+        'type': 'string',
+        'enum': [for (final transition in PartTransition.values) transition.id],
+        'description':
+            'How this part follows the part before it. It has no effect on '
+            'the first part.',
+      },
+      TimeRangeConstants.effect: {
+        'type': 'string',
+        'enum': [for (final effect in PartEffect.values) effect.id],
+        'description': 'The look of the colours in this part.',
+      },
+    },
+    'required': [
+      video,
+      TimeRangeConstants.startSeconds,
+      TimeRangeConstants.endSeconds,
+    ],
+  };
+  static final timeRangesSchema = {
+    'type': 'object',
+    'properties': {
+      parts: {'type': 'array', 'items': partSchema, 'maxItems': maxParts},
     },
     'required': [parts],
   };

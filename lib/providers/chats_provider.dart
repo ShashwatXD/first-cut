@@ -30,12 +30,20 @@ class ChatsController extends Notifier<List<Chat>> {
     return null;
   }
 
+  void create(String videoPath, VideoEdit edit) {
+    if (find(videoPath) == null) _putFirst(videoPath, const [], edit);
+  }
+
   void addPrompt(String videoPath, String prompt, VideoEdit edit) {
+    _putFirst(videoPath, [...?find(videoPath)?.prompts, prompt], edit);
+  }
+
+  void _putFirst(String videoPath, List<String> prompts, VideoEdit edit) {
     final chat = Chat(
       videoPath: videoPath,
-      prompts: [...?find(videoPath)?.prompts, prompt],
-      parts: edit.timeline.parts,
-    );
+      prompts: prompts,
+      parts: const [],
+    ).withEdit(edit);
     _save(
       [
         chat,

@@ -14,14 +14,12 @@ class SquareIconButton extends StatelessWidget {
     this.isWorking = false,
   }) : isMain = false;
 
-  const SquareIconButton.send({
-    super.key,
-    required this.onTap,
-    required this.isWorking,
-  }) : icon = AppIcons.send,
-       label = 'Send',
-       isMain = true,
-       isLit = false;
+  const SquareIconButton.send({super.key, required this.onTap})
+    : icon = AppIcons.send,
+      label = 'Send',
+      isMain = true,
+      isLit = false,
+      isWorking = false;
 
   final IconData icon;
 

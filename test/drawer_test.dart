@@ -18,6 +18,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'open_settings.dart';
 
+class _FakePicker extends VideoPicker {
+  @override
+  Future<String?> pickFromGallery() async => '/picked.mp4';
+}
+
 const _user = AppUser(
   name: 'Asha',
   heardFrom: HeardFrom.friend,
@@ -51,6 +56,30 @@ void main() {
     expect(find.byType(AppDrawer), findsOneWidget);
   });
 
+  testWidgets('the keyboard stays closed after typing a prompt', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: FirstCutApp()));
+    await tester.pumpAndSettle();
+    final openDrawer = {
+      'button': () => tester.tap(find.byType(DrawerButton)),
+      'swipe': () =>
+          tester.dragFrom(const Offset(30, 300), const Offset(300, 0)),
+    };
+    for (final MapEntry(key: way, value: open) in openDrawer.entries) {
+      await tester.showKeyboard(find.byType(TextField));
+      expect(tester.testTextInput.isVisible, isTrue);
+      await open();
+      await tester.pumpAndSettle();
+      expect(find.byType(AppDrawer), findsOneWidget);
+      expect(tester.testTextInput.isVisible, isFalse, reason: way);
+
+      await tester.tap(find.byTooltip(DrawerConstants.close));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse, reason: 'close, $way');
+    }
+  });
+
   testWidgets('home and the close button close it', (tester) async {
     await openWithButton(tester);
     await tester.tap(find.text(DrawerConstants.home.label));
@@ -72,12 +101,42 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a new project opens the editor without the typed prompt', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [videoPickerProvider.overrideWithValue(_FakePicker())],
+        child: const FirstCutApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'keep the jump');
+    await tester.tap(find.byType(DrawerButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Projects'));
+    await tester.pumpAndSettle();
+    expect(find.text('New project'), findsNothing);
+    await tester.tap(find.text('Projects'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New project'));
+    await tester.pump();
+    await tester.pump(AppMotion.cut);
+    final editor = tester.widget<EditorScreen>(find.byType(EditorScreen));
+    expect(editor.videoPath, '/picked.mp4');
+    expect(editor.prompt, isEmpty);
+  });
+
   testWidgets('projects shows the newest chat and opens its video', (
     tester,
   ) async {
     const second = Duration(seconds: 1);
     final edit = VideoEdit(
-      timeline: Timeline.full(second * 10, minLength: second),
+      timeline: Timeline.full(
+        videoPath: '/video.mp4',
+        second * 10,
+        minLength: second,
+      ),
     );
     await openWithButton(tester);
     expect(find.text(DrawerConstants.noChats), findsOneWidget);

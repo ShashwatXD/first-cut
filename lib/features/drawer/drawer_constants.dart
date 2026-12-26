@@ -8,7 +8,8 @@ abstract final class DrawerConstants {
   static const appName = 'First Cut';
   static const notifications = 'Notifications';
   static const close = 'Close menu';
-  static const noChats = 'No chats yet';
+  static const noChats = 'No projects yet';
+  static const untitled = 'Untitled project';
   static const shownChats = 1;
   static const settings = 'Settings';
   static const logOut = 'Log out';
@@ -18,6 +19,10 @@ abstract final class DrawerConstants {
     icon: AppIcons.upDown,
   );
   static const DrawerItem home = (label: 'Home', icon: AppIcons.home);
+  static const DrawerItem newProject = (
+    label: 'New project',
+    icon: AppIcons.newProject,
+  );
   static const DrawerItem projects = (
     label: 'Projects',
     icon: AppIcons.projects,

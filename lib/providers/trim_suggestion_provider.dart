@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_exception.dart';
+import '../api/llm/llm_repo.dart';
 import '../models/models.dart';
 import '../tools/editor_tools.dart';
 import '../tools/explain_edit_tool.dart';
@@ -10,9 +12,7 @@ import '../tools/tool_handler.dart';
 import 'ai_access.dart';
 import 'api_provider.dart';
 import 'chats_provider.dart';
-import 'editor_constants.dart';
 import 'editor_provider.dart';
-import 'timeline_frames_provider.dart';
 import 'tokens_used_provider.dart';
 
 final trimSuggestionProvider = NotifierProvider.autoDispose
@@ -25,7 +25,8 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
 
   final String videoPath;
 
-  List<TimedFrame>? _frames;
+  /// By the path of the video on the phone.
+  final Map<String, UploadedVideo> _uploaded = {};
   Completer<void>? _run;
 
   @override
@@ -34,16 +35,22 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
     return const PromptStatus();
   }
 
-  Future<void> suggest(String prompt) async {
+  Future<void> suggest(String prompt, {TimeRange? selectedPart}) async {
     if (state.isWorking) return;
     final run = _run = Completer<void>();
-    state = const PromptStatus(phase: PromptPhase.reading);
+    state = const PromptStatus(phase: PromptPhase.uploading);
     try {
-      await _suggest(prompt, run);
+      await _suggest(prompt, selectedPart, run);
       if (!_isActive(run)) return;
       state = state.copyWith(phase: PromptPhase.done, pendingTokens: 0);
     } on Object catch (error) {
       if (!_isActive(run)) return;
+      // The key or the uploaded video can be gone, so send it again next time.
+      if (error case ApiException(
+        failure: ApiFailure.unauthorized || ApiFailure.unavailable,
+      )) {
+        _uploaded.clear();
+      }
       state = state.copyWith(
         phase: PromptPhase.failed,
         pendingTokens: 0,
@@ -58,7 +65,11 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
     state = const PromptStatus();
   }
 
-  Future<void> _suggest(String prompt, Completer<void> run) async {
+  Future<void> _suggest(
+    String prompt,
+    TimeRange? selectedPart,
+    Completer<void> run,
+  ) async {
     final editorProvider = editorControllerProvider(videoPath);
     final llmRepo = ref.read(llmRepoProvider);
     final tokensUsed = ref.read(tokensUsedTodayProvider.notifier);
@@ -68,18 +79,39 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
 
     final edit = (await ref.read(editorProvider.future)).edit;
     if (!_isActive(run)) return;
-    final frames = _frames ?? await _readFrames(edit.timeline.videoLength, run);
-    if (!_isActive(run)) return;
-    if (frames.isEmpty) throw const UnreadableFootageException();
-    _frames = frames;
+    final estimatedTokens = EditRequest.estimateTokens(
+      prompt,
+      edit.timeline.videoLength,
+    );
+    ref.checkAiLimit(estimatedTokens);
 
-    final request = EditRequest(prompt: prompt, edit: edit, frames: frames);
-    ref.checkAiLimit(request.estimatedTokens);
+    final paths = {for (final video in edit.timeline.videos) video.path};
+    final missing = paths.difference(_uploaded.keys.toSet());
+    for (final (index, path) in missing.indexed) {
+      final video = await _upload(
+        path,
+        llmRepo,
+        apiKey,
+        run,
+        onProgress: (progress) => state = state.copyWith(
+          uploadProgress: (index + progress) / missing.length,
+        ),
+      );
+      if (!_isActive(run)) return;
+      _uploaded[path] = video;
+    }
 
+    final request = EditRequest(
+      prompt: prompt,
+      edit: edit,
+      videos: [
+        for (final video in edit.timeline.videos) _uploaded[video.path]!,
+      ],
+      selectedPart: selectedPart,
+    );
     state = state.copyWith(
       phase: PromptPhase.finding,
-      totalFrames: frames.length,
-      pendingTokens: request.estimatedTokens,
+      pendingTokens: estimatedTokens,
     );
     final handler = ToolHandler(editorTools);
     final answer = await llmRepo.requestEdit(
@@ -98,7 +130,7 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
         if (!_isActive(run)) return;
         state = state.copyWith(
           phase: PromptPhase.fixing,
-          pendingTokens: request.estimatedTokens,
+          pendingTokens: estimatedTokens,
         );
       },
       cancelled: run.future,
@@ -131,23 +163,23 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
     );
   }
 
-  Future<List<TimedFrame>> _readFrames(
-    Duration videoLength,
-    Completer<void> run,
-  ) async {
-    final times = frameTimes(videoLength, aiFrameCount(videoLength));
-    final frames = <TimedFrame>[];
-    for (final (index, time) in times.indexed) {
-      if (!_isActive(run)) break;
-      state = state.copyWith(
-        readFrames: index,
-        totalFrames: times.length,
-        pendingTokens: frames.length * EditRequestConstants.tokensPerFrame,
-      );
-      final jpeg = await readFrame(videoPath, time);
-      if (jpeg != null) frames.add(TimedFrame(time: time, jpeg: jpeg));
-    }
-    return frames;
+  Future<UploadedVideo> _upload(
+    String path,
+    LlmRepo llmRepo,
+    String apiKey,
+    Completer<void> run, {
+    required void Function(double progress) onProgress,
+  }) async {
+    final file = File(path);
+    if (!await file.exists()) throw const UnreadableFootageException();
+    return llmRepo.uploadVideo(
+      apiKey: apiKey,
+      file: file,
+      onProgress: (progress) {
+        if (_isActive(run)) onProgress(progress);
+      },
+      cancelled: run.future,
+    );
   }
 
   bool _isActive(Completer<void> run) => ref.mounted && !run.isCompleted;
@@ -161,9 +193,3 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
 class UnreadableFootageException implements Exception {
   const UnreadableFootageException();
 }
-
-int aiFrameCount(Duration videoLength) =>
-    (videoLength.inMilliseconds /
-            EditorConstants.aiFrameInterval.inMilliseconds)
-        .ceil()
-        .clamp(1, EditorConstants.aiFrameLimit);

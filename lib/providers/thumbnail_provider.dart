@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,13 +49,10 @@ class ThumbnailController extends Notifier<AsyncValue<PickedThumbnail?>> {
     if (left.isCompleted) return null;
 
     final frames = <TimedFrame>[];
-    final count = math.min(
-      aiFrameCount(timeline.length),
-      EditorConstants.thumbnailFrameLimit,
-    );
+    final count = thumbnailFrameCount(timeline.length);
     for (final keptTime in frameTimes(timeline.length, count)) {
       final time = timeline.positionOf(keptTime);
-      final jpeg = await readFrame(videoPath, time);
+      final jpeg = await _readFrame(timeline, time);
       if (left.isCompleted) return null;
       if (jpeg != null) frames.add(TimedFrame(time: time, jpeg: jpeg));
     }
@@ -69,8 +65,8 @@ class ThumbnailController extends Notifier<AsyncValue<PickedThumbnail?>> {
       onUsage: (usage) => tokensUsed.add(usage.total),
       cancelled: left.future,
     );
-    final jpeg = await readFrame(
-      videoPath,
+    final jpeg = await _readFrame(
+      timeline,
       picked.frame.time,
       maxHeight: EditorConstants.thumbnailMaxHeight,
       quality: EditorConstants.thumbnailQuality,
@@ -82,3 +78,25 @@ class ThumbnailController extends Notifier<AsyncValue<PickedThumbnail?>> {
     );
   }
 }
+
+Future<Uint8List?> _readFrame(
+  Timeline timeline,
+  Duration time, {
+  int maxHeight = EditorConstants.frameMaxHeight,
+  int quality = EditorConstants.frameQuality,
+}) {
+  final video = timeline.videoAt(time);
+  return readFrame(
+    video.path,
+    time - video.start,
+    maxHeight: maxHeight,
+    quality: quality,
+  );
+}
+
+/// One for each second, up to the limit.
+int thumbnailFrameCount(Duration length) =>
+    (length.inMilliseconds / Duration.millisecondsPerSecond).ceil().clamp(
+      1,
+      EditorConstants.thumbnailFrameLimit,
+    );

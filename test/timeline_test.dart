@@ -4,17 +4,26 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('finds a moment of the cut in the original video', () {
     const second = Duration(seconds: 1);
-    final cut = Timeline.full(second * 10, minLength: second).keepParts([
-      TimeRange(start: second * 2, end: second * 4),
-      TimeRange(start: second * 6, end: second * 9),
-    ]);
+    final cut =
+        Timeline.full(
+          videoPath: '/video.mp4',
+          second * 10,
+          minLength: second,
+        ).keepParts([
+          TimeRange(start: second * 2, end: second * 4),
+          TimeRange(start: second * 6, end: second * 9),
+        ]);
     expect(cut.positionOf(second), second * 3);
     expect(cut.positionOf(second * 2), second * 6);
     expect(cut.positionOf(second * 5), second * 9);
   });
 
   const second = Duration(seconds: 1);
-  final full = Timeline.full(second * 10, minLength: second);
+  final full = Timeline.full(
+    videoPath: '/video.mp4',
+    second * 10,
+    minLength: second,
+  );
 
   TimeRange part(num start, num end) =>
       TimeRange(start: second * start, end: second * end);
@@ -25,9 +34,9 @@ void main() {
     expect(full.length, second * 10);
   });
 
-  test('keeps several parts, sorted and without overlaps', () {
+  test('keeps the parts in the given order, without overlaps', () {
     final kept = full.keepParts([part(7, 9), part(1, 3), part(2, 4)]);
-    expect(kept.parts, [part(1, 4), part(7, 9)]);
+    expect(kept.parts, [part(7, 9), part(1, 4)]);
     expect(kept.length, second * 5);
   });
 
@@ -71,19 +80,85 @@ void main() {
   });
 
   test('a video shorter than the minimum cannot be cut', () {
-    final short = Timeline.full(second ~/ 2, minLength: second);
+    final short = Timeline.full(
+      videoPath: '/video.mp4',
+      second ~/ 2,
+      minLength: second,
+    );
     expect(short.withStart(second), short);
     expect(short.withEnd(Duration.zero), short);
   });
 
-  test('playback jumps over removed parts and starts again at the end', () {
+  test('an edge stops at the next kept moment, in any order', () {
+    final swapped = full.keepParts([part(6, 8), part(1, 3)]);
+    expect(swapped.withStart(Duration.zero).parts.first, part(3, 8));
+    expect(swapped.withEnd(second * 9).parts.last, part(1, 6));
+  });
+
+  test('a split makes two clips that play as before', () {
+    final split = full.splitAt(second * 4);
+    expect(split.parts, [part(0, 4), part(4, 10)]);
+    expect(split.length, full.length);
+    expect(split.canSplitAt(second * 4.5), isFalse);
+    expect(() => split.splitAt(second * 4.5), throwsInvalidEdit);
+    expect(split.removePart(split.parts.first).parts, [part(4, 10)]);
+  });
+
+  test('a moved clip plays in its new place', () {
+    final moved = full.splitAt(second * 4).movePart(1, 0);
+    expect(moved.parts, [part(4, 10), part(0, 4)]);
+    expect(moved.positionOf(second * 7), second);
+    expect(moved.keptTimeOf(second), second * 7);
+    expect(moved.splitAt(second * 2).parts, [
+      part(4, 6),
+      part(6, 10),
+      part(0, 4),
+    ]);
+  });
+
+  test('knows when a moment was removed', () {
     final kept = full.keepParts([part(1, 3), part(6, 8)]);
-    Duration? jump(num seconds) =>
-        kept.jumpFrom(second * seconds, tolerance: second * 0.3);
-    expect(jump(0), second);
-    expect(jump(2), isNull);
-    expect(jump(3), second * 6);
-    expect(jump(5.8), isNull);
-    expect(jump(8), second);
+    expect(kept.keptTimeOf(second * 7), second * 3);
+    expect(kept.keptTimeOf(second * 4), isNull);
+  });
+
+  test('a transition covers both sides of a cut, but not the ends', () {
+    final split = full.splitAt(second * 4);
+    final faded = split.replacePart(
+      1,
+      split.parts[1].copyWith(transition: PartTransition.fadeBlack),
+    );
+    double coverAt(num seconds) => faded.coverAt(second * seconds).amount;
+    expect(coverAt(4), 1);
+    expect(coverAt(3.85), closeTo(0.5, 0.01));
+    expect(coverAt(4.15), closeTo(0.5, 0.01));
+    expect(coverAt(2), 0);
+    expect(coverAt(0), 0);
+    expect(coverAt(10), 0);
+  });
+
+  test('an effect stays on both halves, a transition on the first one', () {
+    final painted = full.replacePart(
+      0,
+      full.parts.first.copyWith(
+        effect: PartEffect.warm,
+        transition: PartTransition.fadeBlack,
+      ),
+    );
+    final halves = painted.splitAt(second * 5).parts;
+    expect(halves.map((half) => half.effect), everyElement(PartEffect.warm));
+    expect(halves.last.transition, PartTransition.none);
+  });
+
+  test('a part survives saving, and old saves still open', () {
+    final saved = part(
+      1,
+      2,
+    ).copyWith(effect: PartEffect.cool, transition: PartTransition.flashWhite);
+    expect(TimeRange.fromJson(saved.toJson()), saved);
+    expect(
+      TimeRange.fromJson(const {'start_seconds': 1, 'end_seconds': 2}),
+      part(1, 2),
+    );
   });
 }

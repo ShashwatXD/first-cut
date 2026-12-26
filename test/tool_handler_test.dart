@@ -5,7 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const second = Duration(seconds: 1);
-  final timeline = Timeline.full(second * 10, minLength: second);
+  final timeline = Timeline.full(
+    videoPath: '/video.mp4',
+    second * 10,
+    minLength: second,
+  );
   final full = VideoEdit(timeline: timeline);
   final handler = ToolHandler(editorTools);
 
@@ -36,6 +40,32 @@ void main() {
           TimeRange(start: second * 6, end: second * 8),
         ]),
       ),
+    );
+  });
+
+  test('the AI can change the order, the effect and the transition', () {
+    ToolCall keepParts(String effect) => ToolCall(
+      id: 'call-1',
+      name: 'keep_parts',
+      arguments: {
+        'parts': [
+          {'start_seconds': 6, 'end_seconds': 8},
+          {
+            'start_seconds': 1,
+            'end_seconds': 3,
+            'effect': effect,
+            'transition': 'fade_black',
+          },
+        ],
+      },
+    );
+    final edited = handler.run(full, [keepParts('warm')]).timeline.parts;
+    expect(edited.first.start, second * 6);
+    expect(edited.last.effect, PartEffect.warm);
+    expect(edited.last.transition, PartTransition.fadeBlack);
+    expect(
+      () => handler.run(full, [keepParts('sparkles')]),
+      throwsA(isA<ToolCallException>()),
     );
   });
 

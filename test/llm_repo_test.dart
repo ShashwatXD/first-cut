@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+const _videoUri = 'https://example.com/v1beta/files/abc';
+
 void main() {
   late List<http.Request> sentRequests;
 
@@ -111,18 +113,14 @@ void main() {
         edit: VideoEdit(
           timeline:
               Timeline.full(
+                    videoPath: '/video.mp4',
                     const Duration(seconds: 10),
                     minLength: const Duration(seconds: 1),
                   )
                   .withStart(const Duration(seconds: 1))
                   .withEnd(const Duration(seconds: 9)),
         ),
-        frames: [
-          TimedFrame(
-            time: const Duration(seconds: 5),
-            jpeg: Uint8List.fromList([1, 2]),
-          ),
-        ],
+        videos: [const UploadedVideo(uri: _videoUri, mimeType: 'video/mov')],
       ),
       tools: [
         {'type': 'function', 'name': 'remove_part'},
@@ -167,8 +165,16 @@ void main() {
     expect(body['model'], 'test-model');
     expect(body['tools'], hasLength(1));
     expect(body['generation_config']['max_output_tokens'], 2048);
-    expect(sentRequests.single.body, contains('"resolution":"low"'));
-    expect(sentRequests.single.body, contains('Kept now: 1.00s to 9.00s'));
+    expect(
+      body['input'][0]['content'],
+      contains(
+        equals({'type': 'video', 'uri': _videoUri, 'mime_type': 'video/mov'}),
+      ),
+    );
+    expect(
+      sentRequests.single.body,
+      contains('Kept now: video 1, 1.00s to 9.00s'),
+    );
   });
 
   test('sends the key in a header and never in the URL or body', () async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../design/design.dart';
+import '../../widgets/widgets.dart';
 import 'account_section.dart';
 import 'preview_sections.dart';
 import 'profile_section.dart';
@@ -56,7 +57,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     if (tab == _openTab) return;
     _openTab = tab;
     HapticFeedback.selectionClick();
-    FocusScope.of(context).unfocus();
+    hideKeyboard();
   }
 
   @override

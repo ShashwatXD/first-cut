@@ -70,12 +70,18 @@ abstract final class AppSizes {
   static const double footageCardWidth = 150;
   static const double timelineHeight = 64;
   static const double trimHandleWidth = 14;
-  static const double trimHandleActiveWidth = 18;
+  static const double trimTouchWidth = 28;
   static const double trimBorder = 2;
   static const double trimGripWidth = 2;
   static const double trimGripHeight = 16;
-  static const double trimGripActiveHeight = 26;
   static const double playheadWidth = 2;
-  static const double limitLineWidth = 2;
-  static const double limitLineOverhang = 6;
+  static const double clipGap = 1;
+  static const double optionCard = 76;
+  static const double transitionMark = 26;
+  static const double addClipWidth = 44;
+
+  /// How many pixels one second of video takes on the timeline.
+  static const double secondWidth = 44;
+  static const double minSecondWidth = 16;
+  static const double maxSecondWidth = 160;
 }

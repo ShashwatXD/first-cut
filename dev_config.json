@@ -1,6 +1,6 @@
 {
   "APP_ENV": "dev",
-  "SHOW_DEBUG_BANNER": true,
+  "SHOW_DEBUG_BANNER": false,
   "MAX_VIDEO_SECONDS": 300,
   "MIN_TRIM_MS": 1000,
   "TIMELINE_FRAME_COUNT": 10,

@@ -72,8 +72,8 @@ class PromptSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final PromptStatus(:phase, :readFrames, :totalFrames) = status;
-    final isReading = phase == PromptPhase.reading;
+    final PromptStatus(:phase, :uploadProgress) = status;
+    final isUploading = phase == PromptPhase.uploading;
     final isDone = phase == PromptPhase.done;
     return ColoredBox(
       color: AppColors.previewShade,
@@ -92,14 +92,16 @@ class PromptSteps extends StatelessWidget {
                 _Step(
                   icon: AppIcons.film,
                   title: 'Footage',
-                  detail: isReading
-                      ? totalFrames == 0
-                            ? 'Opening your video'
-                            : 'Reading frame ${readFrames + 1} of $totalFrames'
-                      : 'Read $totalFrames frames',
-                  isDone: !isReading,
+                  detail: switch (uploadProgress) {
+                    _ when !isUploading => 'Gemini has your video',
+                    0 => 'Opening your video',
+                    >= 1 => 'Getting your video ready',
+                    _ =>
+                      'Sending your video ${(uploadProgress * 100).floor()}%',
+                  },
+                  isDone: !isUploading,
                 ),
-                if (!isReading)
+                if (!isUploading)
                   _Step(
                     icon: AppIcons.search,
                     title: 'Request',

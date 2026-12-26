@@ -47,7 +47,7 @@ class WelcomeComposer extends StatelessWidget {
     final videoPath = this.videoPath;
     if (videoPath != null) return onOpenVideo(videoPath);
     HapticFeedback.selectionClick();
-    FocusScope.of(context).unfocus();
+    hideKeyboard();
     showMessage(context, FeedbackConstants.videoNeeded);
   }
 
@@ -80,10 +80,10 @@ class WelcomeComposer extends StatelessWidget {
                     builder: (context, prompt, _) => ComposerToolbar(
                       field: field,
                       canSend:
-                          videoPath != null ||
-                          reference != null ||
-                          prompt.text.trim().isNotEmpty,
-                      isPicking: isPicking,
+                          !isPicking &&
+                          (videoPath != null ||
+                              reference != null ||
+                              prompt.text.trim().isNotEmpty),
                       reference: reference,
                       onAddReference: () => _addReference(context),
                       onRemoveReference: () => onReferenceChanged(null),

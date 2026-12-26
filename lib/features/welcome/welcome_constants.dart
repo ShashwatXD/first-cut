@@ -1,7 +1,7 @@
 import '../../providers/providers.dart';
 
-/// Gemini sees a few still frames, hears nothing, and returns one continuous
-/// part. So every prompt names what is visible and where the part ends.
+/// Gemini sees one frame per second and hears the audio. A clear prompt names
+/// what is visible and where the part ends.
 abstract final class WelcomeConstants {
   static const Map<VideoKind, String> promptByKind = {
     VideoKind.montage:

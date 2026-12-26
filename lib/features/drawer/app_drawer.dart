@@ -13,7 +13,9 @@ import 'drawer_tile.dart';
 import 'projects_section.dart';
 
 class AppDrawer extends ConsumerWidget {
-  const AppDrawer({super.key});
+  const AppDrawer({super.key, required this.onNewProject});
+
+  final VoidCallback onNewProject;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,7 +59,13 @@ class AppDrawer extends ConsumerWidget {
                       isPicked: true,
                       onTap: close,
                     ),
-                    ProjectsSection(onOpenChat: openChat),
+                    ProjectsSection(
+                      onOpenChat: openChat,
+                      onNewProject: () {
+                        close();
+                        onNewProject();
+                      },
+                    ),
                     const Divider(color: AppColors.outline),
                     const _DrawerRow(item: DrawerConstants.skills),
                     const Spacer(),

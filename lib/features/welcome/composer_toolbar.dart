@@ -12,7 +12,6 @@ class ComposerToolbar extends StatelessWidget {
     required this.reference,
     required this.field,
     required this.canSend,
-    required this.isPicking,
     required this.onAddReference,
     required this.onRemoveReference,
     required this.onSend,
@@ -21,7 +20,6 @@ class ComposerToolbar extends StatelessWidget {
   final VideoReference? reference;
   final TextEditingController field;
   final bool canSend;
-  final bool isPicking;
   final VoidCallback onAddReference;
   final VoidCallback onRemoveReference;
   final VoidCallback onSend;
@@ -41,17 +39,16 @@ class ComposerToolbar extends StatelessWidget {
             ),
             child: reference == null
                 ? _AddReference(onTap: onAddReference)
-                : _ReferenceChip(
-                    reference: reference,
+                : RemovableChip(
+                    leading: ReferenceIcon(source: reference.source),
+                    label: reference.name,
+                    removeLabel: 'Remove reference',
                     onRemove: onRemoveReference,
                   ),
           ),
         ),
         ImprovePromptButton(field: field),
-        SquareIconButton.send(
-          isWorking: isPicking,
-          onTap: canSend ? onSend : null,
-        ),
+        SquareIconButton.send(onTap: canSend ? onSend : null),
       ],
     );
   }
@@ -87,52 +84,6 @@ class _AddReference extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ReferenceChip extends StatelessWidget {
-  const _ReferenceChip({required this.reference, required this.onRemove});
-
-  final VideoReference reference;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: AppSizes.sendButton,
-      padding: const EdgeInsets.only(left: AppSpacing.small),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceRaised,
-        borderRadius: BorderRadius.circular(AppSizes.sendRadius),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ReferenceIcon(source: reference.source),
-          const SizedBox(width: AppSpacing.small),
-          Flexible(
-            child: Text(
-              reference.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.chip,
-            ),
-          ),
-          Pressable(
-            label: 'Remove reference',
-            onTap: onRemove,
-            child: const SizedBox.square(
-              dimension: AppSizes.sendButton,
-              child: Icon(
-                AppIcons.close,
-                size: AppSizes.stepIcon,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

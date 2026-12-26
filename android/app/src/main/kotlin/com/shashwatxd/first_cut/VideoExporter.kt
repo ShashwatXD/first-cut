@@ -11,11 +11,15 @@ import android.os.Looper
 import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
+import androidx.media3.common.C
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
@@ -48,7 +52,12 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) :
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "export" -> export(call.argument("path")!!, call.argument("parts")!!, result)
+            "export" -> export(
+                call.argument("path")!!,
+                call.argument("parts")!!,
+                call.argument<Number>("coverMs")!!.toLong(),
+                result,
+            )
             "cancel" -> {
                 cancel()
                 result.success(null)
@@ -58,24 +67,50 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) :
         }
     }
 
-    private fun export(path: String, parts: List<Map<String, Number>>, result: MethodChannel.Result) {
+    private fun export(
+        path: String,
+        parts: List<Map<String, Any>>,
+        coverMs: Long,
+        result: MethodChannel.Result,
+    ) {
         cancel()
         exportFolder.deleteRecursively()
         exportFolder.mkdirs()
         val output = File(exportFolder, "first-cut-${System.currentTimeMillis()}.mp4")
 
-        val items = parts.map { part ->
+        val paths = parts.map { it.getValue("path") as String }
+        // Videos of another size are made to fit the first video of the project.
+        val fit = if (paths.all { it == path }) null else fitInto(path)
+        var partStartMs = 0L
+        val items = parts.zip(paths) { part, partPath ->
+            fun number(key: String) = part.getValue(key) as Number
+            val startMs = number("startMs").toLong()
+            val endMs = number("endMs").toLong()
             val clip = MediaItem.ClippingConfiguration.Builder()
-                .setStartPositionMs(part.getValue("startMs").toLong())
-                .setEndPositionMs(part.getValue("endMs").toLong())
+                .setStartPositionMs(startMs)
+                .setEndPositionMs(endMs)
                 .build()
             val source = MediaItem.Builder()
-                .setUri(Uri.fromFile(File(path)))
+                .setUri(Uri.fromFile(File(partPath)))
                 .setClippingConfiguration(clip)
                 .build()
-            EditedMediaItem.Builder(source).build()
+            val paint = PartPaint(
+                startMs = partStartMs,
+                endMs = partStartMs + endMs - startMs,
+                coverMs = coverMs,
+                coverIn = number("coverIn").toInt(),
+                coverOut = number("coverOut").toInt(),
+                colors = (part.getValue("colors") as List<*>).map { (it as Number).toFloat() },
+            )
+            partStartMs = paint.endMs
+            val pictureEffects = listOfNotNull<Effect>(fit, paint.takeIf { it.isVisible })
+            EditedMediaItem.Builder(source).setEffects(Effects(emptyList(), pictureEffects)).build()
         }
-        val composition = Composition.Builder(EditedMediaItemSequence.Builder(items).build()).build()
+        // A silent video next to one with sound gets silence of its own.
+        val hasSound = paths.distinct().any { read(it) { hasSound() } }
+        val tracks = if (hasSound) setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO) else setOf(C.TRACK_TYPE_VIDEO)
+        val sequence = EditedMediaItemSequence.Builder(tracks).addItems(items).build()
+        val composition = Composition.Builder(sequence).build()
         val transformer = Transformer.Builder(context).addListener(
             object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) = finish()
@@ -130,24 +165,41 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) :
         return job.also { job = null }
     }
 
+    private fun fitInto(path: String): Presentation {
+        val (width, height) = read(path) { uprightSize() }
+        return Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
+    }
+
     private fun describe(video: File): Map<String, Any> {
+        val (width, height) = read(video.path) { uprightSize() }
+        return mapOf(
+            "path" to video.path,
+            "width" to width,
+            "height" to height,
+            "bytes" to video.length(),
+            "canSaveToGallery" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q),
+        )
+    }
+
+    private fun <T> read(path: String, value: MediaMetadataRetriever.() -> T): T {
         val metadata = MediaMetadataRetriever()
         try {
-            metadata.setDataSource(video.path)
-            fun number(key: Int) = metadata.extractMetadata(key)?.toInt() ?: 0
-            val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
-            val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
-            val isTurned = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0
-            return mapOf(
-                "path" to video.path,
-                "width" to if (isTurned) height else width,
-                "height" to if (isTurned) width else height,
-                "bytes" to video.length(),
-                "canSaveToGallery" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q),
-            )
+            metadata.setDataSource(path)
+            return metadata.value()
         } finally {
             metadata.release()
         }
+    }
+
+    private fun MediaMetadataRetriever.hasSound() =
+        extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
+
+    private fun MediaMetadataRetriever.uprightSize(): Pair<Int, Int> {
+        fun number(key: Int) = extractMetadata(key)?.toInt() ?: 0
+        val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+        val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+        val isTurned = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0
+        return if (isTurned) height to width else width to height
     }
 
     private fun saveToGallery(video: File, result: MethodChannel.Result) {

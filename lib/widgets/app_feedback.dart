@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'feedback_constants.dart';
+import 'keyboard.dart';
 import 'top_message.dart';
 
 void showComingSoon(BuildContext context) {
@@ -21,7 +22,7 @@ Future<bool> runAndReport(
     isDone = false;
   }
   if (!context.mounted) return isDone;
-  FocusScope.of(context).unfocus();
+  hideKeyboard();
   HapticFeedback.mediumImpact();
   showMessage(context, isDone ? doneMessage : FeedbackConstants.storageFailed);
   return isDone;

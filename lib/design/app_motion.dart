@@ -28,10 +28,6 @@ abstract final class AppMotion {
   static const double breathLift = 3;
 
   static const Curve settle = SettleCurve();
-  static const Curve leave = Cubic(0.4, 0, 1, 1);
-
-  static const Curve cutDiscard = Interval(0, 0.45, curve: leave);
-  static const Curve cutExpand = Interval(0.25, 1, curve: settle);
 
   static const double letterShare = 0.5;
   static const double clipShare = 0.55;
@@ -43,8 +39,8 @@ abstract final class AppMotion {
   static const double entranceBlur = 6;
   static const double previewBlur = 14;
   static const double waitingOpacity = 0.5;
+  static const double liftedOpacity = 0.85;
   static const double pickedCardRise = 0.15;
-  static const double discardOffset = 24;
 
   static Duration of(BuildContext context, Duration duration) =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;

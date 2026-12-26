@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../../models/models.dart';
 import '../api_exception.dart';
 import 'llm_constants.dart';
@@ -10,6 +12,53 @@ class LlmRepo {
   final LlmService _service;
   final String model;
   final String smallModel;
+
+  /// Sends the video itself, and waits until Gemini can use it.
+  Future<UploadedVideo> uploadVideo({
+    required String apiKey,
+    required File file,
+    required void Function(double progress) onProgress,
+    Future<void>? cancelled,
+  }) async {
+    final extension = file.path.split('.').last.toLowerCase();
+    final mimeType =
+        LlmConstants.videoTypes[extension] ?? LlmConstants.defaultVideoType;
+    final uploadUrl = await _service.startUpload(
+      apiKey: apiKey,
+      size: await file.length(),
+      mimeType: mimeType,
+      cancelled: cancelled,
+    );
+    final answer = await _service.uploadFile(
+      uploadUrl,
+      file,
+      onProgress: onProgress,
+      cancelled: cancelled,
+    );
+
+    var details = answer['file'];
+    for (var check = 0; check < LlmConstants.fileCheckLimit; check++) {
+      if (details case {'name': final String name, 'uri': final String uri}) {
+        final state = details['state'];
+        if (state == LlmConstants.fileReady) {
+          return UploadedVideo(uri: uri, mimeType: mimeType);
+        }
+        if (state == LlmConstants.fileFailed) break;
+        await Future.any([
+          Future<void>.delayed(LlmConstants.fileCheckInterval),
+          ?cancelled,
+        ]);
+        details = await _service.getFile(
+          apiKey: apiKey,
+          name: name,
+          cancelled: cancelled,
+        );
+      } else {
+        break;
+      }
+    }
+    throw const ApiException(ApiFailure.badResponse);
+  }
 
   Future<T> requestEdit<T>({
     required String apiKey,
