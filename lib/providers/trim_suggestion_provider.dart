@@ -8,6 +8,7 @@ import '../api/llm/llm_repo.dart';
 import '../models/models.dart';
 import '../tools/editor_tools.dart';
 import '../tools/explain_edit_tool.dart';
+import '../tools/reply_tool.dart';
 import '../tools/tool_handler.dart';
 import 'ai_access.dart';
 import 'api_provider.dart';
@@ -28,6 +29,9 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
   /// By the path of the video on the phone.
   final Map<String, UploadedVideo> _uploaded = {};
   Completer<void>? _run;
+
+  /// The last edit of the AI, and its place in the undo history.
+  ({VideoEdit edit, int step})? _lastAiEdit;
 
   @override
   PromptStatus build() {
@@ -73,14 +77,21 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
     final editorProvider = editorControllerProvider(videoPath);
     final llmRepo = ref.read(llmRepoProvider);
     final tokensUsed = ref.read(tokensUsedTodayProvider.notifier);
+    // Read before the upload, because the video can play on.
+    final playhead = ref.read(editorProvider).value?.playhead.value;
 
     final apiKey = await ref.readAiKey();
     if (!_isActive(run)) return;
 
-    final edit = (await ref.read(editorProvider.future)).edit;
+    final editor = await ref.read(editorProvider.future);
+    final edit = editor.edit;
     if (!_isActive(run)) return;
+    final chats = ref.read(chatsProvider.notifier);
+    final history = EditRequest.describeHistory(
+      chats.find(videoPath)?.turns ?? const [],
+    );
     final estimatedTokens = EditRequest.estimateTokens(
-      prompt,
+      '$history$prompt',
       edit.timeline.videoLength,
     );
     ref.checkAiLimit(estimatedTokens);
@@ -108,6 +119,9 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
         for (final video in edit.timeline.videos) _uploaded[video.path]!,
       ],
       selectedPart: selectedPart,
+      history: history,
+      playhead: playhead,
+      isLastEditUndone: _isLastEditUndone(editor),
     );
     state = state.copyWith(
       phase: PromptPhase.finding,
@@ -117,10 +131,7 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
     final answer = await llmRepo.requestEdit(
       apiKey: apiKey,
       request: request,
-      tools: [
-        for (final tool in handler.tools) tool.toJson(),
-        ExplainEditTool.json,
-      ],
+      tools: aiTools,
       runTools: (calls) => _runTools(handler, edit, calls),
       onUsage: (usage) {
         tokensUsed.add(usage.total);
@@ -136,15 +147,31 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
       cancelled: run.future,
     );
     if (!_isActive(run)) return;
-    ref.read(editorProvider.notifier).apply(answer.edit);
+    if (!answer.isReply) {
+      ref.read(editorProvider.notifier).apply(answer.edit);
+      final step = ref.read(editorProvider).requireValue.undoSteps.length;
+      _lastAiEdit = (edit: answer.edit, step: step);
+    }
     state = state.copyWith(answer: answer);
-    ref
-        .read(chatsProvider.notifier)
-        .addPrompt(
-          videoPath,
-          request.prompt,
-          ref.read(editorProvider).requireValue.edit,
-        );
+    final timeline = answer.edit.timeline;
+    chats.addTurn(
+      videoPath,
+      ChatTurn(
+        prompt: request.prompt,
+        reply: answer.reason,
+        calls: answer.calls,
+        clipCount: timeline.parts.length,
+        length: timeline.length,
+      ),
+      ref.read(editorProvider).requireValue.edit,
+    );
+  }
+
+  bool _isLastEditUndone(EditorState editor) {
+    final last = _lastAiEdit;
+    if (last == null) return false;
+    final steps = [...editor.undoSteps, editor.edit];
+    return last.step >= steps.length || steps[last.step] != last.edit;
   }
 
   EditAnswer _runTools(
@@ -154,11 +181,17 @@ class TrimSuggestionController extends Notifier<PromptStatus> {
   ) {
     final edits = [
       for (final call in calls)
-        if (!ExplainEditTool.isCalledBy(call)) call,
+        if (!ExplainEditTool.isCalledBy(call) && !ReplyTool.isCalledBy(call))
+          call,
     ];
-    if (edits.isEmpty) throw const ApiException(ApiFailure.noMatch);
+    if (edits.isEmpty) {
+      final reply = ReplyTool.read(calls.where(ReplyTool.isCalledBy));
+      if (reply.isEmpty) throw const ApiException(ApiFailure.noMatch);
+      return EditAnswer(edit: edit, reason: reply);
+    }
     return ExplainEditTool.answer(
       handler.run(edit, edits),
+      edits,
       calls.where(ExplainEditTool.isCalledBy),
     );
   }

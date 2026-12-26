@@ -46,6 +46,23 @@ abstract final class EditorToolConstants {
     'required': [reason, suggestions],
   };
 
+  static const reply = 'reply';
+  static const replyDescription =
+      'Answers the user without changing the video. Use it alone, for a '
+      'question, or to say why an edit is not possible.';
+  static const maxReplyLength = 300;
+  static const text = 'text';
+  static const replySchema = {
+    'type': 'object',
+    'properties': {
+      text: {
+        'type': 'string',
+        'description': 'The answer, in at most 40 words.',
+      },
+    },
+    'required': [text],
+  };
+
   static const parts = 'parts';
 
   static const video = 'video';

@@ -7,6 +7,7 @@ import 'package:first_cut/features/editor/edit_panel.dart';
 import 'package:first_cut/features/editor/editor_screen.dart';
 import 'package:first_cut/features/editor/prompt_error_card.dart';
 import 'package:first_cut/features/editor/prompt_progress.dart';
+import 'package:first_cut/features/editor/chat_panel.dart';
 import 'package:first_cut/features/editor/clip_timeline.dart';
 import 'package:first_cut/notifications/work_notifier.dart';
 import 'package:first_cut/providers/providers.dart';
@@ -414,6 +415,75 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the chat opens over the tools and fits a small phone', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    await _pumpEditor(tester);
+    expect(find.bySemanticsLabel(RegExp('^Open chat')), findsNothing);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(EditorScreen)),
+    );
+    final edit = container
+        .read(editorControllerProvider(_videoPath))
+        .requireValue
+        .edit;
+    const call = ToolCall(id: '1', name: 'remove_part', arguments: {});
+    container.read(chatsProvider.notifier)
+      ..addTurn(
+        _videoPath,
+        const ChatTurn(
+          prompt: 'remove the pauses',
+          reply: 'Both pauses are gone.',
+          calls: [call, call],
+          clipCount: 3,
+          length: Duration(seconds: 9),
+        ),
+        edit,
+      )
+      ..addTurn(
+        _videoPath,
+        const ChatTurn(prompt: 'what is this?', reply: 'A ball that jumps.'),
+        edit,
+      );
+    await tester.pumpAndSettle();
+    expect(find.text('A ball that jumps.'), findsOneWidget);
+    expect(find.text('Both pauses are gone.'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Open chat')));
+    await tester.pumpAndSettle();
+    expect(find.text('remove_part ×2 · 3 clips · 9.0s'), findsOneWidget);
+    final bar = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.byType(Material),
+    );
+    expect(tester.widget<Material>(bar.first).color, Colors.transparent);
+    expect(tester.widget<Material>(bar.first).elevation, 0);
+    expect(find.text('what is this?'), findsOneWidget);
+    expect(find.text('Split'), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.enterText(find.byType(TextField), 'shorter');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await tester.pump();
+    await tester.pump(AppMotion.standard);
+    expect(find.text('shorter'), findsOneWidget);
+    expect(find.byType(PromptSteps), findsOneWidget);
+    expect(find.text('Finding what you described'), findsOneWidget);
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    await navigator.maybePop();
+    await tester.pump(AppMotion.cut);
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.byType(EditorScreen), findsOneWidget);
+    expect(find.text('Split'), findsOneWidget);
+  });
+
   testWidgets('the AI hears about the clip that is selected', (tester) async {
     await _pumpEditor(tester);
     await splitAt(tester, second * 4);
@@ -592,7 +662,7 @@ void main() {
     await sendPrompt(tester);
     await tester.tap(find.bySemanticsLabel('Stop'));
     await tester.pumpAndSettle();
-    expect(find.byType(PromptBubble), findsNothing);
+    expect(find.byType(PromptSteps), findsNothing);
     expect(find.text('the jump'), findsOneWidget);
     expect(find.byType(PromptErrorCard), findsNothing);
   });
@@ -602,7 +672,7 @@ void main() {
   ) async {
     await _pumpEditor(tester, prompt: 'the jump');
     await tester.pump(AppMotion.standard);
-    expect(find.byType(PromptBubble), findsOneWidget);
+    expect(find.byType(PromptSteps), findsOneWidget);
     expect(find.text('Finding what you described'), findsOneWidget);
   });
 
@@ -616,10 +686,9 @@ void main() {
     answer.complete();
     await tester.pump();
     await tester.pump();
-    await tester.pump(AppMotion.resultHold);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byType(PromptBubble), findsNothing);
+    expect(find.byType(PromptSteps), findsNothing);
   });
 
   testWidgets('without a key, a waiting prompt stays in the field', (
@@ -629,91 +698,165 @@ void main() {
     await _pumpEditor(tester, prompt: 'the jump');
     await tester.pumpAndSettle();
     expect(find.text('Add your Gemini key in Settings first.'), findsOneWidget);
-    expect(find.byType(PromptBubble), findsNothing);
+    expect(find.byType(PromptSteps), findsNothing);
     expect(find.text('the jump'), findsOneWidget);
   });
 
-  testWidgets('a sent prompt shows its steps, then leaves', (tester) async {
+  testWidgets('a sent prompt shows its steps in the chat', (tester) async {
     final answer = Completer<void>();
     await _pumpEditor(tester, answer: answer);
     await sendPrompt(tester);
-    expect(find.byType(PromptBubble), findsOneWidget);
-    expect(find.textContaining('Kept 0:00 to 0:10'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ChatPanel),
+        matching: find.byType(PromptSteps),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('the jump'), findsOneWidget);
+    // The chat gets the place of the timeline and the tools.
+    expect(find.byType(ClipTimeline), findsNothing);
+    expect(find.text('Split'), findsNothing);
+    expect(find.text('Watching your video…'), findsOneWidget);
     final cut = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(cut.onPressed, isNull);
 
     answer.complete();
-    await tester.pump();
-    await tester.pump();
-    expect(find.textContaining('Kept 0:00 to 0:10'), findsOneWidget);
-
-    await tester.pump(AppMotion.resultHold);
     await tester.pumpAndSettle();
-    expect(find.byType(PromptBubble), findsNothing);
+    expect(find.byType(PromptSteps), findsNothing);
+    expect(find.text('Watching your video…'), findsNothing);
     expect(find.text('Ask for a change'), findsOneWidget);
   });
 
-  testWidgets('the answer says why, and a suggestion is sent with one tap', (
-    tester,
-  ) async {
-    await _pumpEditor(tester);
+  /// Ends the request like the real provider: the turn is in the chat first.
+  Future<void> showAnswer(
+    WidgetTester tester, {
+    required String reason,
+    List<ToolCall> calls = const [],
+    List<String> suggestions = const [],
+  }) async {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(EditorScreen)),
     );
-    final suggestion =
-        container.read(trimSuggestionProvider(_videoPath).notifier)
-            as _FakeSuggestion;
-    suggestion.show(
-      PromptStatus(
-        phase: PromptPhase.done,
-        answer: EditAnswer(
-          edit: container
-              .read(editorControllerProvider(_videoPath))
-              .requireValue
-              .edit,
-          reason: 'The jump is in the middle.',
-          suggestions: const ['Keep only the landing', 'Make it shorter'],
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(AppMotion.resultHold);
-    await tester.pumpAndSettle();
-    expect(find.text('Kept 0:00 to 0:10'), findsOneWidget);
-    expect(find.text('The jump is in the middle.'), findsOneWidget);
-
-    await tester.tap(find.text('Keep only the landing'));
-    await tester.pump();
-    await tester.pump(AppMotion.standard);
-    expect(find.byType(PromptBubble), findsOneWidget);
-    expect(find.text('The jump is in the middle.'), findsNothing);
-  });
-
-  testWidgets('a change by hand hides the old answer', (tester) async {
-    await _pumpEditor(tester);
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(EditorScreen)),
-    );
-    final editor = editorControllerProvider(_videoPath);
+    final edit = container
+        .read(editorControllerProvider(_videoPath))
+        .requireValue
+        .edit;
+    container
+        .read(chatsProvider.notifier)
+        .addTurn(
+          _videoPath,
+          ChatTurn(prompt: 'the jump', reply: reason, calls: calls),
+          edit,
+        );
     (container.read(trimSuggestionProvider(_videoPath).notifier)
             as _FakeSuggestion)
         .show(
           PromptStatus(
             phase: PromptPhase.done,
             answer: EditAnswer(
-              edit: container.read(editor).requireValue.edit,
-              reason: 'The jump is in the middle.',
+              edit: edit,
+              calls: calls,
+              reason: reason,
+              suggestions: suggestions,
             ),
           ),
         );
-    await tester.pump();
-    await tester.pump(AppMotion.resultHold);
     await tester.pumpAndSettle();
-    expect(find.text('The jump is in the middle.'), findsOneWidget);
+  }
 
-    container.read(editor.notifier).moveStart(const Duration(seconds: 3));
+  const keepParts = ToolCall(id: '1', name: 'keep_parts', arguments: {});
+
+  testWidgets('a long reply is whole and stays open until it is closed', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    final reply = List.filled(60, 'The ball jumps.').join(' ');
+    await _pumpEditor(tester);
+    await sendPrompt(tester);
+    await showAnswer(tester, reason: reply);
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.text(reply, findRichText: true), findsOneWidget);
+    // It opens at its first line.
+    final chat = tester.getRect(find.byType(ChatPanel));
+    final done = tester.getRect(find.text('Watched your video'));
+    expect(chat.contains(done.topLeft), isTrue);
+    expect(find.text('the jump'), findsOneWidget);
+    expect(find.byType(ClipTimeline), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.bySemanticsLabel('Close chat'));
     await tester.pumpAndSettle();
-    expect(find.text('The jump is in the middle.'), findsNothing);
+    expect(find.byType(ChatPanel), findsNothing);
+    expect(find.byType(ClipTimeline), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Open chat')));
+    await tester.pumpAndSettle();
+    expect(find.text(reply, findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('a reply can be read next to the keyboard on a big phone', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await _pumpEditor(tester);
+    await sendPrompt(tester);
+    await showAnswer(tester, reason: 'The ball jumps twice.');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The ball jumps twice.', findRichText: true),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an edit says why next to the timeline, and a suggestion is '
+      'sent with one tap', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await _pumpEditor(tester);
+    await sendPrompt(tester);
+    await showAnswer(
+      tester,
+      reason: 'The jump is in the middle.',
+      calls: const [keepParts],
+      suggestions: const ['Keep only the landing', 'Make it shorter'],
+    );
+    final reason = find.text('The jump is in the middle.', findRichText: true);
+    expect(find.text('Kept 0:00 to 0:10'), findsOneWidget);
+    expect(reason, findsOneWidget);
+    expect(find.byType(ClipTimeline), findsOneWidget);
+    expect(find.text('Split'), findsOneWidget);
+
+    await tester.tap(find.text('Keep only the landing'));
+    await tester.pump();
+    await tester.pump(AppMotion.standard);
+    expect(find.byType(PromptSteps), findsOneWidget);
+    // The older messages stay above the new request.
+    expect(reason, findsOneWidget);
+    expect(find.text('Make it shorter'), findsNothing);
+  });
+
+  testWidgets('a change by hand makes the answer one line', (tester) async {
+    await _pumpEditor(tester);
+    await sendPrompt(tester);
+    await showAnswer(
+      tester,
+      reason: 'The jump is in the middle.',
+      calls: const [keepParts],
+    );
+    expect(find.byType(ChatPanel), findsOneWidget);
+
+    _editorOf(tester).moveStart(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatPanel), findsNothing);
+    expect(find.byType(ChatLine), findsOneWidget);
   });
 
   testWidgets('a failed prompt comes back to the field', (tester) async {

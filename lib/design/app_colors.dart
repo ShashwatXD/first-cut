@@ -23,6 +23,7 @@ abstract final class AppColors {
   static const onAction = Color(0xFF000000);
   static const selection = Color(0xFFF5F5F5);
   static const selectionTint = Color(0x1FFFFFFF);
+  static const movingLight = Color(0x2EFFFFFF);
   static const avatarEnd = Color(0xFF8C8C8C);
   static const onSelection = Color(0xFF141414);
   static const limit = Color(0xFFEB4747);
@@ -42,6 +43,7 @@ abstract final class AppColors {
   static const phoneVideo = [chipPicked, chipPicked];
   static const glow = Color(0xFF141D3C);
   static const glowEnd = Color(0x00141D3C);
+  static const makingShade = Color(0x4D08090A);
   static const previewShade = Color(0xB308090A);
   static const timelineShade = Color(0xB3141414);
 }

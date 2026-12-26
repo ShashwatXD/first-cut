@@ -1,7 +1,17 @@
 import '../models/models.dart';
 import 'editor_tool.dart';
 import 'editor_tool_constants.dart';
+import 'explain_edit_tool.dart';
+import 'reply_tool.dart';
 
+/// Everything that Gemini can call. A new tool is added here and nowhere else.
+final List<Map<String, Object>> aiTools = [
+  for (final tool in editorTools) tool.toJson(),
+  ExplainEditTool.json,
+  ReplyTool.json,
+];
+
+/// The tools that change the cut.
 final List<EditorTool> editorTools = [
   EditorTool(
     name: EditorToolConstants.keepParts,

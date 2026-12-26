@@ -5,11 +5,10 @@ abstract final class AppSizes {
   static const double sendButton = 36;
   static const double sendRadius = 10;
   static const double smallIcon = 18;
-  static const double workingLineHeight = 1;
 
-  static const double workingLineShare = 0.33;
+  static const double stepTile = 32;
+  static const double stepLineWidth = 1;
   static const double bubbleMaxShare = 0.8;
-  static const double stepTile = 36;
   static const double stepIcon = 16;
   static const double pickTileWidth = 70;
   static const double pickTileHeight = 48;
@@ -77,6 +76,14 @@ abstract final class AppSizes {
   static const double playheadWidth = 2;
   static const double clipGap = 1;
   static const double optionCard = 76;
+
+  /// How much of the screen the messages in the chat get.
+  static const double chatTallShare = 0.38;
+  static const double chatShare = 0.2;
+  static const double chatWithKeyboard = 110;
+
+  /// From this height, the chat fits next to the tools or the keyboard.
+  static const double tallScreen = 800;
   static const double transitionMark = 26;
   static const double addClipWidth = 44;
 

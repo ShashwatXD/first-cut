@@ -11,11 +11,14 @@ flutter run --dart-define-from-file=dev_config.json
 
 ## How it works
 
+To follow one request from start to end, read [example.md](example.md).
+
 ```mermaid
 flowchart TD
     A[Pick a video] --> B[Editor]
     B -->|split, trim, drag| D[keepParts]
     B -->|write a request| C[Gemini watches the video]
+    C -->|question| R[Reply in the chat]
     C -->|tool call| V{Valid?}
     V -->|no, one more try| C
     V -->|yes| D
@@ -25,13 +28,13 @@ flowchart TD
     E --> S[Share or save]
 ```
 
-Your finger and Gemini use the same function, `keepParts`, so both follow the same rules.
+Gemini has several [tools](#ai-tools), and your finger has its own gestures. Every edit from both ends in one Dart function, `keepParts`, so all follow the same rules.
 
 1. Log in with only a name, then answer three short questions. They are saved on the phone, and the home screen uses them. Log out from the menu on your name in the drawer to see this again.
 2. Pick a video from the gallery. Its first frame appears in the box. Write which part to keep, or tap ✦ to let Gemini improve what you wrote. Then send.
 3. Frames from the video fill the timeline one by one.
 4. Edit by hand: split, delete, trim, hold and drag a clip to a new place, and add an effect or a transition. **+** after the last clip adds another video, up to 5 videos and 5 minutes in one project. Pinch the timeline to zoom. Or ask Gemini, for the whole video or for the clip you tapped.
-5. Or write what to keep or remove in the box under the timeline. Gemini watches and hears the video, and calls the same editing functions as your finger. It tells you what it kept and why, and suggests two next requests.
+5. Or write what to keep or remove in the box under the timeline. Gemini watches and hears the video, and calls the same editing functions as your finger. It tells you what it kept and why, and suggests two next requests. It can also just answer a question. Tap the arrow on its message to open the whole chat, with the tools it used.
 6. Each video is a project, saved with its prompts and its cut. **Projects** in the side menu starts a new one or opens the newest one.
 7. Tap **Export** to get a real video file, then share it or save it to the phone. Gemini can then choose its best frame as a thumbnail. The thumbnail is not saved yet.
 
@@ -69,11 +72,31 @@ lib/
 - **One seek at a time:** a fast drag jumps to the newest position and drops the old ones, so the preview does not lag behind.
 - **`dev_config.json`** is compiled into the app through `AppConfig`. It must never hold a secret.
 - **Bring your own key:** you add your Gemini key in Settings. It stays in the phone's secure storage and is never in the code.
-- **The video itself goes to Gemini:** it is uploaded with the Gemini Files API, once for each visit to the editor. With several videos, Gemini gets all of them, numbered. Gemini sees one frame per second and hears the audio, for about 100 tokens per second. Google deletes the file after 48 hours.
+- **The video itself goes to Gemini:** it is uploaded with the Gemini Files API, once for each visit to the editor. With several videos, Gemini gets all of them, numbered. With each request it also gets the clips, the selected clip, the playhead and the last undo, with the times on the screen and in the original video. Gemini sees one frame per second and hears the audio, for about 100 tokens per second. Google deletes the file after 48 hours.
+
+## AI tools
+
+All of them are in one list, `aiTools` in `lib/tools/editor_tools.dart`.
+
+| Tool | What it does |
+|---|---|
+| `keep_parts` | Sets the whole cut: which parts of which video, their order, effects and transitions. So it also splits, trims and moves clips |
+| `remove_part` | Removes one part and closes the gap |
+| `explain_edit` | Says what was kept and why, and suggests two next requests. Comes with an edit |
+| `reply` | Answers a question, or says why an edit is not possible. Changes nothing |
+
+Do not mix up the tool `keep_parts` with the Dart function `keepParts`. The tool is one thing that Gemini can call. The function checks and applies every change: both editing tools, and split, trim, delete, move, effect and transition by hand.
+
+## What Gemini gets
+
+1. The videos, each with a number. They are uploaded once, but count as tokens in every request.
+2. The last 6 messages with their tool calls, up to about 1,500 tokens.
+3. The parts that are kept now, and the clip that is selected.
+4. The new request.
 
 ## AI limits
 
-- **Only two edits:** Gemini can call `keep_parts` and `remove_part`. They change a list of times, never the original video.
+- **Only these tools:** Gemini can do nothing outside the table above. The tools change a list of times, never the original video.
 - **All or nothing:** a wrong answer changes nothing. Gemini gets the reason and one more try.
 - **Tokens:** each answer has a length limit, and one day can use `AI_TOKEN_LIMIT` tokens. Settings > Usage shows how many are left. This is the app's own limit, not the balance of the Gemini account.
 - **Small model:** improving a prompt and choosing a thumbnail use `GEMINI_SMALL_MODEL`, which is cheaper. A thumbnail looks at no more than 12 frames.

@@ -1,5 +1,6 @@
 export 'app_user.dart';
 export 'chat.dart';
+export 'chat_turn.dart';
 export 'clean_text.dart';
 export 'edit_answer.dart';
 export 'edit_request.dart';

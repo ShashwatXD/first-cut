@@ -55,6 +55,8 @@ Add a line here only after the owner approves it.
 | 2026-12-26 | Clips play in the order of `Timeline.parts` and never overlap. Each `TimeRange` holds its own effect and the transition before it | Owner's choice, the AI and the hand edits share one model |
 | 2026-12-26 | Colour numbers for effects live only in `PartEffect`. The preview and both exporters use them | The video looks like the preview |
 | 2026-12-26 | A project can have several videos. They share one line of time in `Timeline.videos`, a new one goes to the end, and a clip never crosses from one video into another. The first video sets the size | Owner asked for it, and `keepParts` stays the one edit function |
+| 2026-12-26 | Gemini gets the last messages and tool calls as text, with a limit in `EditRequestConstants`. The chat is saved with the project and opens as a panel in the editor | It understands "a bit shorter", and works after a restart |
+| 2026-12-26 | `aiTools` in `lib/tools/editor_tools.dart` is the one list of everything Gemini can call | Owner's choice, one source of truth |
 
 ## Flutter rules
 

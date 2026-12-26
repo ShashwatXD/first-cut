@@ -8,12 +8,11 @@ abstract final class AppMotion {
   static const standard = Duration(milliseconds: 350);
   static const cut = Duration(milliseconds: 500);
   static const entrance = Duration(milliseconds: 600);
-  static const bubble = Duration(milliseconds: 650);
   static const loader = Duration(milliseconds: 900);
   static const collage = Duration(milliseconds: 1200);
-  static const workingLine = Duration(milliseconds: 1600);
+  static const movingLight = Duration(milliseconds: 2600);
 
-  static const resultHold = Duration(milliseconds: 1400);
+  static const word = Duration(milliseconds: 45);
 
   static const greetingHold = Duration(milliseconds: 2200);
 
@@ -38,6 +37,8 @@ abstract final class AppMotion {
   static const double entranceOffset = 16;
   static const double entranceBlur = 6;
   static const double previewBlur = 14;
+  static const double fadingWords = 4;
+  static const double iconBreath = 0.18;
   static const double waitingOpacity = 0.5;
   static const double liftedOpacity = 0.85;
   static const double pickedCardRise = 0.15;

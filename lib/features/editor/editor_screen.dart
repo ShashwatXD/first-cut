@@ -14,7 +14,7 @@ import '../../navigation/app_routes.dart';
 import '../../providers/providers.dart';
 import '../../widgets/widgets.dart';
 import 'add_clip_modal.dart';
-import 'answer_card.dart';
+import 'chat_panel.dart';
 import 'clip_timeline.dart';
 import 'edit_panel.dart';
 import 'edit_toolbar.dart';
@@ -42,6 +42,8 @@ class EditorScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.editorBackground,
       appBar: AppBar(
+        // The chat scrolls far below the bar, so the bar must not light up.
+        notificationPredicate: (_) => false,
         actions: [
           _ScreenAction(videoPath: videoPath),
           const SizedBox(width: AppSpacing.medium),
@@ -122,15 +124,20 @@ class _Editor extends ConsumerStatefulWidget {
 
 class _EditorViewState extends ConsumerState<_Editor> {
   late final _promptField = TextEditingController(text: widget.prompt);
-  final _composerKey = GlobalKey();
+  final _toolsKey = GlobalKey();
+  final _messageKey = GlobalKey();
   Animation<double>? _pageEntrance;
-  Timer? _resultTimer;
-  ({String text, Rect from})? _sentPrompt;
+  String? _sentPrompt;
   String? _lastPrompt;
   PromptError? _promptError;
   bool _hasSuggestion = false;
   int? _selectedClip;
   bool _isAddingClip = false;
+  bool _isChatOpen = false;
+
+  /// The chat takes the place of the timeline.
+  bool _isChatTall = false;
+  bool _isAnswerNew = false;
 
   /// The tool with an open panel, and the clip it works on.
   ({_Tool tool, int clip})? _panel;
@@ -153,7 +160,6 @@ class _EditorViewState extends ConsumerState<_Editor> {
   @override
   void dispose() {
     _pageEntrance?.removeStatusListener(_onPageStatus);
-    _resultTimer?.cancel();
     _promptField.dispose();
     super.dispose();
   }
@@ -197,16 +203,15 @@ class _EditorViewState extends ConsumerState<_Editor> {
       return;
     }
 
-    final from = _composerRect();
-    if (from == null) return;
     hideKeyboard();
     HapticFeedback.selectionClick();
-    _resultTimer?.cancel();
     _promptField.clear();
     setState(() {
       _promptError = null;
       _lastPrompt = text;
-      _sentPrompt = (text: text, from: from);
+      _sentPrompt = text;
+      _isChatOpen = true;
+      _isChatTall = true;
     });
     unawaited(_suggestion.suggest(text, selectedPart: _selectedPart));
   }
@@ -230,11 +235,13 @@ class _EditorViewState extends ConsumerState<_Editor> {
   String? _clipLabel(int? index) {
     final part = _selectedPart;
     if (index == null || part == null) return null;
-    return 'Clip ${index + 1} · ${_seconds(part.length)}';
+    return 'Clip ${index + 1} · ${secondsText(part.length)}';
   }
 
   void _selectClip(int? index) => setState(() {
     _selectedClip = index;
+    // The tools for the clip come back.
+    if (index != null && !_isChatTall) _isChatOpen = false;
     if (index != null && _panel?.tool == _Tool.effect) {
       _panel = (tool: _Tool.effect, clip: index);
     } else if (_panel?.tool == _Tool.transition) {
@@ -247,13 +254,38 @@ class _EditorViewState extends ConsumerState<_Editor> {
     if (widget.isKeyboardOpen) return hideKeyboard;
     if (_isWorking) return _stopPrompt;
     if (_panelIn(state) != null) return _closePanel;
-    if (state == null || !state.isFinished) return null;
+    if (state == null || !state.isFinished) {
+      return _isChatShown ? _closeChat : null;
+    }
     final isExporting =
         ref.read(exportProvider(widget.videoPath)) is ExportRunning;
     return isExporting ? _stopExport : _controller.reopen;
   }
 
   void _closePanel() => setState(() => _panel = null);
+
+  void _openChat() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _isChatOpen = true;
+      _isChatTall = true;
+    });
+  }
+
+  void _closeChat() => setState(() {
+    _isChatOpen = false;
+    _isAnswerNew = false;
+  });
+
+  /// A change by hand or an undo makes the answer out of date.
+  bool get _isAnswerShown {
+    final answer = ref.read(trimSuggestionProvider(widget.videoPath)).answer;
+    return answer != null &&
+        _sentPrompt == null &&
+        answer.edit == widget.state?.edit;
+  }
+
+  bool get _isChatShown => _isChatOpen && (_isChatTall || _isAnswerShown);
 
   /// An undo can take away the clip that the panel was open for.
   ({_Tool tool, int clip})? _panelIn(EditorState? state) {
@@ -380,8 +412,11 @@ class _EditorViewState extends ConsumerState<_Editor> {
   void _stopPrompt() {
     HapticFeedback.selectionClick();
     _suggestion.cancel();
-    _promptField.text = _sentPrompt?.text ?? '';
-    setState(() => _sentPrompt = null);
+    _promptField.text = _sentPrompt ?? '';
+    setState(() {
+      _sentPrompt = null;
+      _isChatOpen = false;
+    });
   }
 
   void _openSettings() {
@@ -389,14 +424,6 @@ class _EditorViewState extends ConsumerState<_Editor> {
       ref.read(editorControllerProvider(widget.videoPath).notifier).pause();
     }
     context.push(AppRoutes.settings);
-  }
-
-  Rect? _composerRect() {
-    final composer = _composerKey.currentContext?.findRenderObject();
-    final editor = context.findRenderObject();
-    if (composer is! RenderBox || editor is! RenderBox) return null;
-    return composer.localToGlobal(Offset.zero, ancestor: editor) &
-        composer.size;
   }
 
   void _onStatus(PromptStatus? previous, PromptStatus next) {
@@ -411,20 +438,21 @@ class _EditorViewState extends ConsumerState<_Editor> {
     HapticFeedback.mediumImpact();
     setState(() {
       _hasSuggestion = true;
+      _sentPrompt = null;
+      _isAnswerNew = true;
+      // An answer needs room to read, and a new cut needs the timeline.
+      _isChatTall = next.answer?.isReply ?? false;
       // The clips can be different ones now.
-      _selectedClip = null;
+      if (!_isChatTall) _selectedClip = null;
     });
-    _resultTimer = Timer(
-      AppMotion.resultHold,
-      () => setState(() => _sentPrompt = null),
-    );
   }
 
   void _failPrompt(Object error) {
-    _promptField.text = _sentPrompt?.text ?? '';
+    _promptField.text = _sentPrompt ?? '';
     setState(() {
       _promptError = promptErrorOf(error);
       _sentPrompt = null;
+      _isChatOpen = false;
     });
   }
 
@@ -443,127 +471,145 @@ class _EditorViewState extends ConsumerState<_Editor> {
     final selectedClip = _selectedIn(state?.timeline);
     final isFinished = state != null && state.isFinished;
     final panel = _panelIn(state);
-    // A change by hand or an undo makes the answer out of date.
-    final isAnswerShown =
-        answer != null && sentPrompt == null && answer.edit == state?.edit;
 
     final backStep = _backStep(state);
+    final turns = ref.watch(chatProvider(videoPath))?.turns ?? const [];
+
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final isKeyboardOpen = widget.isKeyboardOpen;
+    // Next to the keyboard, only a big phone has room for the chat.
+    final hasChatRoom =
+        !isKeyboardOpen || (_isChatTall && screenHeight >= AppSizes.tallScreen);
+    final isChatShown = _isChatShown && hasChatRoom && !isFinished;
+    final isChatTall = isChatShown && _isChatTall;
+    final error = isWorking ? null : _promptError;
+    final Widget? message;
+    if (isFinished || panel != null) {
+      message = null;
+    } else if (error != null) {
+      message = PromptErrorCard(
+        error: error,
+        onRetry: _retryPrompt,
+        onOpenSettings: _openSettings,
+      );
+    } else if (isChatShown) {
+      message = ChatPanel(
+        turns: turns,
+        sentPrompt: sentPrompt,
+        status: status,
+        answer: _isAnswerShown ? answer : null,
+        result: answer == null || answer.isReply
+            ? EditorUiConstants.watched
+            : _describeCut(answer.edit),
+        isTall: isChatTall,
+        isAnswerNew: _isAnswerNew,
+        height: isKeyboardOpen
+            ? AppSizes.chatWithKeyboard
+            : screenHeight *
+                  (isChatTall ? AppSizes.chatTallShare : AppSizes.chatShare),
+        onRevealed: () => _isAnswerNew = false,
+        onSuggestion: _sendSuggestion,
+        onClose: isWorking ? null : _closeChat,
+      );
+    } else if (turns.isNotEmpty && !isWorking && !isKeyboardOpen) {
+      message = ChatLine(turn: turns.last, onOpen: _openChat);
+    } else {
+      message = null;
+    }
+    final messageBox = Padding(
+      key: _messageKey,
+      padding: EdgeInsets.only(bottom: message == null ? 0 : AppSpacing.small),
+      child: message,
+    );
+
+    // Hidden and not removed, so the zoom is still there later.
+    final tools = Visibility(
+      key: _toolsKey,
+      visible: !isChatTall,
+      maintainState: true,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.small),
+        // A late answer must not replace an edit made by hand.
+        child: IgnorePointer(
+          ignoring: isWorking || state == null,
+          child: state == null
+              ? const _TimelinePlaceholder()
+              : _tools(state, selectedClip),
+        ),
+      ),
+    );
 
     return PopScope(
       canPop: backStep == null,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) backStep?.call();
       },
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: FootageFrame(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _WorkBlur(
-                        isBlurred: sentPrompt != null,
-                        child: _Fade(
-                          child: state == null
-                              ? null
-                              : _Preview(
-                                  state: state,
-                                  onTap: controller.togglePlayback,
-                                ),
-                        ),
-                      ),
-                      IgnorePointer(
-                        child: _Fade(
-                          child: sentPrompt == null
-                              ? null
-                              : PromptSteps(
-                                  status: status,
-                                  result: state == null
-                                      ? ''
-                                      : _describeCut(state.edit),
-                                ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (!isFinished) ...[
-                const SizedBox(height: AppSpacing.small),
-                // A late answer must not replace an edit made by hand.
-                IgnorePointer(
-                  ignoring: isWorking || state == null,
+          Expanded(
+            child: FootageFrame(
+              child: _MakingVideo(
+                isMaking: isWorking,
+                child: _Fade(
                   child: state == null
-                      ? const _TimelinePlaceholder()
-                      : _tools(state, selectedClip),
+                      ? null
+                      : _Preview(
+                          state: state,
+                          onTap: controller.togglePlayback,
+                        ),
                 ),
-              ],
-              const SizedBox(height: AppSpacing.medium),
-              SettleSize(
-                duration: AppMotion.cut,
-                child: isFinished
-                    ? _CutResult(
-                        videoPath: videoPath,
-                        trim: state.timeline,
-                        export: ExportCard(
-                          status: exportStatus,
-                          length: _seconds(state.timeline.length),
-                          onRetry: () => _export(state.timeline),
-                          onStop: _stopExport,
-                          onOpenSettings: _openSettings,
-                        ),
-                        isExporting: exportStatus is ExportRunning,
-                        onOpenSettings: _openSettings,
-                      )
-                    : state != null && panel != null
-                    ? _toolPanel(state, panel)
-                    : _CutAction(
-                        composer: PromptComposer(
-                          key: _composerKey,
-                          field: _promptField,
-                          hint: isWorking
-                              ? 'Finding it...'
-                              : selectedClip != null
-                              ? 'What should change here?'
-                              : _hasSuggestion
-                              ? 'Ask for a change'
-                              : 'Ask the AI to edit…',
-                          isWorking: isWorking,
-                          onSend: _sendPrompt,
-                          onStop: _stopPrompt,
-                          clipLabel: _clipLabel(selectedClip),
-                          onRemoveClip: () => _selectClip(null),
-                        ),
-                        answer: isAnswerShown
-                            ? AnswerCard(
-                                result: _describeCut(answer.edit),
-                                answer: answer,
-                                onSuggestion: _sendSuggestion,
-                              )
-                            : null,
-                        error: isWorking ? null : _promptError,
-                        onRetry: _retryPrompt,
-                        onOpenSettings: _openSettings,
-                        isCompact: widget.isKeyboardOpen,
-                      ),
-              ),
-            ],
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: _Fade(
-                appearsAtOnce: true,
-                child: sentPrompt == null
-                    ? null
-                    : PromptBubble(
-                        prompt: sentPrompt.text,
-                        from: sentPrompt.from,
-                      ),
               ),
             ),
+          ),
+          if (!isFinished)
+            // The keyboard takes its space at once, so nothing can move slowly.
+            widget.isKeyboardOpen
+                ? tools
+                : SettleSize(duration: AppMotion.cut, child: tools),
+          const SizedBox(height: AppSpacing.medium),
+          if (isKeyboardOpen)
+            messageBox
+          else
+            SettleSize(
+              duration: AppMotion.cut,
+              // The composer stays in place while the space above it opens.
+              alignment: Alignment.bottomCenter,
+              child: messageBox,
+            ),
+          SettleSize(
+            duration: AppMotion.cut,
+            child: isFinished
+                ? _CutResult(
+                    videoPath: videoPath,
+                    trim: state.timeline,
+                    export: ExportCard(
+                      status: exportStatus,
+                      length: secondsText(state.timeline.length),
+                      onRetry: () => _export(state.timeline),
+                      onStop: _stopExport,
+                      onOpenSettings: _openSettings,
+                    ),
+                    isExporting: exportStatus is ExportRunning,
+                    onOpenSettings: _openSettings,
+                  )
+                : state != null && panel != null
+                ? _toolPanel(state, panel)
+                : PromptComposer(
+                    field: _promptField,
+                    hint: isWorking
+                        ? EditorUiConstants.working
+                        : selectedClip != null
+                        ? 'What should change here?'
+                        : _hasSuggestion
+                        ? 'Ask for a change'
+                        : 'Ask the AI to edit…',
+                    isWorking: isWorking,
+                    onSend: _sendPrompt,
+                    onStop: _stopPrompt,
+                    clipLabel: _clipLabel(selectedClip),
+                    onRemoveClip: () => _selectClip(null),
+                  ),
           ),
         ],
       ),
@@ -600,7 +646,7 @@ class _EditorViewState extends ConsumerState<_Editor> {
       _Tool.effect => EditPanel(
         key: const ValueKey(_Tool.effect),
         title: EditorUiConstants.effect,
-        detail: 'Clip ${clip + 1} · ${_seconds(part.length)}',
+        detail: 'Clip ${clip + 1} · ${secondsText(part.length)}',
         onClose: _closePanel,
         cards: [
           for (final effect in PartEffect.values)
@@ -640,6 +686,9 @@ class _EditorViewState extends ConsumerState<_Editor> {
   }
 
   Widget _tools(EditorState state, int? selectedClip) {
+    final hasToolRoom =
+        !_isChatShown ||
+        MediaQuery.sizeOf(context).height >= AppSizes.tallScreen;
     final timeline = state.timeline;
     return Column(
       spacing: AppSpacing.small,
@@ -671,7 +720,7 @@ class _EditorViewState extends ConsumerState<_Editor> {
               _controller.moveEnd(position, index: index),
           onTrimEnd: (index) => _controller.endDrag(index: index),
         ),
-        if (!widget.isKeyboardOpen && _panelIn(state) == null)
+        if (!widget.isKeyboardOpen && _panelIn(state) == null && hasToolRoom)
           EditTools(
             onSplit: _split,
             onDelete: () => _deleteClip(timeline),
@@ -683,44 +732,110 @@ class _EditorViewState extends ConsumerState<_Editor> {
   }
 }
 
-class _WorkBlur extends StatelessWidget {
-  const _WorkBlur({required this.isBlurred, required this.child});
+/// The picture is out of focus until the AI has the cut.
+class _MakingVideo extends StatelessWidget {
+  const _MakingVideo({required this.isMaking, required this.child});
 
-  final bool isBlurred;
+  final bool isMaking;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder(
-      tween: Tween<double>(end: isBlurred ? AppMotion.previewBlur : 0),
-      duration: AppMotion.of(context, AppMotion.cut),
-      curve: Curves.easeOut,
-      builder: (context, blur, child) => ImageFiltered(
-        enabled: blur > 0,
-        imageFilter: ImageFilter.blur(
-          sigmaX: blur,
-          sigmaY: blur,
-          tileMode: TileMode.decal,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        TweenAnimationBuilder(
+          tween: Tween<double>(end: isMaking ? AppMotion.previewBlur : 0),
+          duration: AppMotion.of(context, AppMotion.cut),
+          curve: Curves.easeOut,
+          builder: (context, blur, child) => ImageFiltered(
+            enabled: blur > 0,
+            imageFilter: ImageFilter.blur(
+              sigmaX: blur,
+              sigmaY: blur,
+              tileMode: TileMode.decal,
+            ),
+            child: child,
+          ),
+          child: child,
         ),
-        child: child,
+        IgnorePointer(
+          child: _Fade(child: isMaking ? const _MakingCover() : null),
+        ),
+      ],
+    );
+  }
+}
+
+class _MakingCover extends StatelessWidget {
+  const _MakingCover();
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: AppColors.makingShade),
+        if (!MediaQuery.disableAnimationsOf(context)) const _MovingLight(),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.medium,
+              vertical: AppSpacing.small,
+            ),
+            decoration: const ShapeDecoration(
+              color: AppColors.previewShade,
+              shape: StadiumBorder(),
+            ),
+            child: const TextShimmer(
+              child: Text(
+                EditorUiConstants.watching,
+                style: AppTypography.chip,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MovingLight extends StatelessWidget {
+  const _MovingLight();
+
+  @override
+  Widget build(BuildContext context) {
+    return LoopBuilder(
+      duration: AppMotion.movingLight,
+      builder: (_, run, light) => FractionalTranslation(
+        translation: Offset(Curves.easeInOut.transform(run) * 2 - 1, 0),
+        child: light,
       ),
-      child: child,
+      child: const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Colors.transparent,
+              AppColors.movingLight,
+              Colors.transparent,
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
 class _Fade extends StatelessWidget {
-  const _Fade({required this.child, this.appearsAtOnce = false});
+  const _Fade({required this.child});
 
   final Widget? child;
-  final bool appearsAtOnce;
 
   @override
   Widget build(BuildContext context) {
     final duration = AppMotion.of(context, AppMotion.standard);
     return AnimatedSwitcher(
-      duration: appearsAtOnce ? Duration.zero : duration,
-      reverseDuration: duration,
+      duration: duration,
       layoutBuilder: (current, previous) =>
           Stack(fit: StackFit.expand, children: [...previous, ?current]),
       child: child,
@@ -803,48 +918,6 @@ class _TimelinePlaceholder extends StatelessWidget {
   }
 }
 
-class _CutAction extends StatelessWidget {
-  const _CutAction({
-    required this.composer,
-    required this.answer,
-    required this.error,
-    required this.onRetry,
-    required this.onOpenSettings,
-    required this.isCompact,
-  });
-
-  final Widget composer;
-  final Widget? answer;
-  final PromptError? error;
-  final VoidCallback onRetry;
-  final VoidCallback onOpenSettings;
-
-  final bool isCompact;
-
-  @override
-  Widget build(BuildContext context) {
-    final error = this.error;
-    final answer = isCompact || this.error != null ? null : this.answer;
-    return Column(
-      children: [
-        if (answer != null) ...[
-          answer,
-          const SizedBox(height: AppSpacing.small),
-        ],
-        if (error != null) ...[
-          PromptErrorCard(
-            error: error,
-            onRetry: onRetry,
-            onOpenSettings: onOpenSettings,
-          ),
-          const SizedBox(height: AppSpacing.small),
-        ],
-        composer,
-      ],
-    );
-  }
-}
-
 class _CutResult extends StatelessWidget {
   const _CutResult({
     required this.videoPath,
@@ -913,9 +986,6 @@ class _EditorError extends StatelessWidget {
     );
   }
 }
-
-String _seconds(Duration duration) =>
-    '${(duration.inMilliseconds / 1000).toStringAsFixed(1)}s';
 
 String _describeCut(VideoEdit edit) {
   final timeline = edit.timeline;

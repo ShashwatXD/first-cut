@@ -173,7 +173,7 @@ void main() {
     );
     expect(
       sentRequests.single.body,
-      contains('Kept now: video 1, 1.00s to 9.00s'),
+      contains('Clip 1: 0.00s to 8.00s in the cut = video 1, 1.00s to 9.00s'),
     );
   });
 

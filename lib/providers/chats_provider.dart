@@ -12,6 +12,18 @@ final chatsProvider = NotifierProvider<ChatsController, List<Chat>>(
   ChatsController.new,
 );
 
+/// The chat of one video, if it has one.
+final chatProvider = Provider.autoDispose.family<Chat?, String>(
+  (ref, videoPath) => _findIn(ref.watch(chatsProvider), videoPath),
+);
+
+Chat? _findIn(List<Chat> chats, String videoPath) {
+  for (final chat in chats) {
+    if (chat.videoPath == videoPath) return chat;
+  }
+  return null;
+}
+
 class ChatsController extends Notifier<List<Chat>> {
   @override
   List<Chat> build() {
@@ -23,25 +35,24 @@ class ChatsController extends Notifier<List<Chat>> {
     ];
   }
 
-  Chat? find(String videoPath) {
-    for (final chat in state) {
-      if (chat.videoPath == videoPath) return chat;
-    }
-    return null;
-  }
+  Chat? find(String videoPath) => _findIn(state, videoPath);
 
   void create(String videoPath, VideoEdit edit) {
     if (find(videoPath) == null) _putFirst(videoPath, const [], edit);
   }
 
-  void addPrompt(String videoPath, String prompt, VideoEdit edit) {
-    _putFirst(videoPath, [...?find(videoPath)?.prompts, prompt], edit);
+  void addTurn(String videoPath, ChatTurn turn, VideoEdit edit) {
+    final turns = [...?find(videoPath)?.turns, turn];
+    final extra = turns.length - ChatsConstants.maxTurns;
+    // The first one stays, because it is the title of the project.
+    if (extra > 0) turns.removeRange(1, 1 + extra);
+    _putFirst(videoPath, turns, edit);
   }
 
-  void _putFirst(String videoPath, List<String> prompts, VideoEdit edit) {
+  void _putFirst(String videoPath, List<ChatTurn> turns, VideoEdit edit) {
     final chat = Chat(
       videoPath: videoPath,
-      prompts: prompts,
+      turns: turns,
       parts: const [],
     ).withEdit(edit);
     _save(

@@ -144,8 +144,8 @@ void main() {
     ProviderScope.containerOf(
         tester.element(find.byType(AppDrawer)),
       ).read(chatsProvider.notifier)
-      ..addPrompt('/old.mp4', 'keep the jump', edit)
-      ..addPrompt('/new.mp4', 'keep the smile', edit);
+      ..addTurn('/old.mp4', const ChatTurn(prompt: 'keep the jump'), edit)
+      ..addTurn('/new.mp4', const ChatTurn(prompt: 'keep the smile'), edit);
     await tester.pumpAndSettle();
     expect(find.text('keep the jump'), findsNothing);
 

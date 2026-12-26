@@ -14,6 +14,12 @@ class ToolCall {
   final String name;
   final Map<String, dynamic> arguments;
 
+  Map<String, Object> toJson() => {
+    'id': id,
+    'name': name,
+    'arguments': arguments,
+  };
+
   Map<String, Object> toResultJson(String result) => {
     'type': 'function_result',
     'name': name,

@@ -51,6 +51,7 @@ void main() {
   late Completer<http.Response> answer;
   late int requestCount;
   late List<http.Request> uploads;
+  late List<String> requests;
 
   int usedToday() => container.read(tokensUsedTodayProvider);
   PromptStatus status() => container.read(provider);
@@ -93,6 +94,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({'gemini_api_key': 'test'});
     File(_videoPath).writeAsBytesSync([1, 2, 3]);
     uploads = [];
+    requests = [];
     answer = Completer();
     requestCount = 0;
     final client = MockClient((request) async {
@@ -111,6 +113,7 @@ void main() {
         );
       }
       requestCount++;
+      requests.add(request.body);
       return answer.future;
     });
     container = ProviderContainer.test(
@@ -138,7 +141,12 @@ void main() {
     ]);
 
     final chat = container.read(chatsProvider).single;
-    expect(chat.prompts, ['smile']);
+    final turn = chat.turns.single;
+    expect(turn.prompt, 'smile');
+    expect(turn.reply, 'Both parts show the smile.');
+    expect(turn.calls.single.name, 'keep_parts');
+    expect(turn.clipCount, 2);
+    expect(turn.length, _second * 4);
     expect(chat.parts, timeline().parts);
 
     container.read(editorProvider.notifier).undo();
@@ -194,6 +202,132 @@ void main() {
     await suggest();
     expect((status().error! as ApiException).failure, ApiFailure.noMatch);
     expect(timeline().length, _second * 10);
+  });
+
+  test('a reply is saved in the chat and changes nothing', () async {
+    answer.complete(
+      http.Response(
+        jsonEncode({
+          'steps': [
+            {
+              'type': 'function_call',
+              'id': 'call-1',
+              'name': 'reply',
+              'arguments': {'text': 'A ball jumps.'},
+            },
+          ],
+        }),
+        200,
+      ),
+    );
+    await suggest();
+    expect(status().phase, PromptPhase.done);
+    expect(status().answer!.isReply, isTrue);
+    expect(timeline().length, _second * 10);
+    expect(container.read(editorProvider).requireValue.canUndo, isFalse);
+    expect(
+      container.read(chatsProvider).single.turns.single.reply,
+      'A ball jumps.',
+    );
+  });
+
+  test('the next request has the chat, also after a restart', () async {
+    answer.complete(keepParts());
+    await suggest();
+    expect(requests.single, isNot(contains('Earlier in this chat')));
+    container.invalidate(chatsProvider);
+    await suggest();
+    final input = (jsonDecode(requests.last) as Map)['input'] as List;
+    final content = (input.single as Map)['content'] as List;
+    expect(
+      content.where((item) => (item as Map)['type'] == 'video'),
+      hasLength(1),
+    );
+    final texts = [for (final item in content) (item as Map)['text']];
+    final history = texts.indexWhere(
+      (text) => '$text'.startsWith('Earlier in this chat'),
+    );
+    expect(
+      texts[history],
+      allOf(
+        contains('User: smile'),
+        contains('You called keep_parts {"parts":['),
+        contains('You said: Both parts show the smile.'),
+      ),
+    );
+    expect(
+      history,
+      lessThan(texts.indexWhere((text) => '$text'.startsWith('The cut now'))),
+    );
+  });
+
+  test('the request says where the user is and what they undid', () async {
+    Future<String> cutInNextRequest() async {
+      await suggest();
+      final input = (jsonDecode(requests.last) as Map)['input'] as List;
+      final content = (input.single as Map)['content'] as List;
+      return (content[content.length - 2] as Map)['text'] as String;
+    }
+
+    const undone = 'The user undid your last edit.';
+    final editor = container.read(editorProvider.notifier);
+    answer.complete(keepParts());
+    await suggest();
+
+    // After the cut, 3 seconds on the screen is 7 seconds in the video.
+    editor.scrubTo(_second * 3);
+    expect(
+      await cutInNextRequest(),
+      'The cut now:\n'
+      'Clip 1: 0.00s to 2.00s in the cut = video 1, 2.00s to 4.00s\n'
+      'Clip 2: 2.00s to 4.00s in the cut = video 1, 6.00s to 8.00s\n'
+      'Playhead: 3.00s in the cut = video 1 at 7.00s',
+    );
+
+    editor.setEffect(0, PartEffect.warm);
+    expect(await cutInNextRequest(), isNot(contains(undone)));
+
+    editor.undo();
+    expect(await cutInNextRequest(), startsWith(undone));
+  });
+
+  test('old messages are left out of the request', () {
+    final many = [
+      for (var index = 1; index <= 9; index++)
+        ChatTurn(prompt: 'request $index'),
+    ];
+    final history = EditRequest.describeHistory(many);
+    expect(history, startsWith('User: request 4'));
+    expect(history, endsWith('User: request 9'));
+
+    final long = ChatTurn(prompt: 'long', reply: 'a' * 4000);
+    expect(
+      'User: long'.allMatches(EditRequest.describeHistory([long, long, long])),
+      hasLength(1),
+    );
+  });
+
+  test('a project keeps its title and its newest messages', () {
+    final edit = container.read(editorProvider).requireValue.edit;
+    final chats = container.read(chatsProvider.notifier);
+    for (var index = 1; index <= 40; index++) {
+      chats.addTurn('/a.mp4', ChatTurn(prompt: 'request $index'), edit);
+    }
+    final chat = chats.find('/a.mp4')!;
+    expect(chat.turns, hasLength(30));
+    expect(chat.title, 'request 1');
+    expect(chat.turns.last.prompt, 'request 40');
+  });
+
+  test('a project of an older version still opens', () {
+    final chat = Chat.fromJson(const {
+      'videoPath': '/a.mp4',
+      'prompts': ['keep the jump'],
+      'parts': [
+        {'start_seconds': 0, 'end_seconds': 3},
+      ],
+    });
+    expect(chat.title, 'keep the jump');
   });
 
   test('shows an estimate, then counts the real number', () async {

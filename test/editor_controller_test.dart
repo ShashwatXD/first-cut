@@ -68,7 +68,11 @@ void main() {
     editor.apply(VideoEdit(timeline: cut));
     expect(chats().find(_videoPath), isNull);
 
-    chats().addPrompt(_videoPath, 'keep the end', state().edit);
+    chats().addTurn(
+      _videoPath,
+      const ChatTurn(prompt: 'keep the end'),
+      state().edit,
+    );
     final shorter = cut.withEnd(_second * 8);
     editor.apply(VideoEdit(timeline: shorter));
     container.invalidate(chatsProvider);

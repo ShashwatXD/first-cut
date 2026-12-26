@@ -14,6 +14,14 @@ abstract final class EditorUiConstants {
   static const addClipDetail =
       'It goes to the end. Hold and drag it to move it.';
   static const chooseVideo = 'Choose a video';
+  static const chat = 'Chat';
+  static const chatDetail = 'about this project';
+  static const openChat = 'Open chat';
+  static const closeChat = 'Close chat';
+  static const plan = "On it. Here is what I'm doing:";
+  static const watching = 'Watching your video…';
+  static const watched = 'Watched your video';
+  static const working = 'Working on it…';
   static const edit = 'Edit';
   static const done = 'Done';
 

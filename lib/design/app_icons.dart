@@ -15,6 +15,7 @@ abstract final class AppIcons {
   static const close = IconData(0xe4f6, fontFamily: _family);
   static const code = IconData(0xe1bc, fontFamily: _family);
   static const connectors = IconData(0xeb5a, fontFamily: _family);
+  static const down = IconData(0xe136, fontFamily: _family);
   static const film = IconData(0xe8c2, fontFamily: _family);
   static const graduate = IconData(0xe62c, fontFamily: _family);
   static const grid = IconData(0xe464, fontFamily: _family);
@@ -54,6 +55,7 @@ abstract final class AppIcons {
   static const transition = IconData(0xe18c, fontFamily: _family);
   static const trash = IconData(0xe4a6, fontFamily: _family);
   static const undo = IconData(0xe038, fontFamily: _family);
+  static const up = IconData(0xe13c, fontFamily: _family);
   static const upDown = IconData(0xe140, fontFamily: _family);
   static const upload = IconData(0xe4c0, fontFamily: _family);
   static const usage = IconData(0xe150, fontFamily: _family);

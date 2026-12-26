@@ -148,6 +148,7 @@ void main() {
           UploadedVideo(uri: 'two', mimeType: 'video/mp4'),
         ],
         selectedPart: both.parts.last,
+        playhead: _oneSecond * 15,
       );
       final content = [
         for (final item in request.toJson()['content']! as List)
@@ -158,9 +159,11 @@ void main() {
         'one',
         'Video 2, length 8.00s',
         'two',
-        'Kept now: video 1, 0.00s to 12.00s',
-        'Kept now: video 2, 0.00s to 8.00s',
-        'Selected by the user: video 2, 0.00s to 8.00s',
+        'The cut now:\n'
+            'Clip 1: 0.00s to 12.00s in the cut = video 1, 0.00s to 12.00s\n'
+            'Clip 2: 12.00s to 20.00s in the cut = video 2, 0.00s to 8.00s\n'
+            'Selected: clip 2\n'
+            'Playhead: 15.00s in the cut = video 2 at 3.00s',
         'Request: shorter',
       ]);
     });

@@ -6,8 +6,8 @@ import '../../providers/providers.dart';
 import '../../widgets/widgets.dart';
 import 'editor_ui_constants.dart';
 import 'effect_filter.dart';
+import 'slide_panel.dart';
 
-/// Slides up under the timeline, so the video stays in view while choosing.
 class EditPanel extends StatelessWidget {
   const EditPanel({
     super.key,
@@ -26,63 +26,19 @@ class EditPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder(
-      tween: Tween<double>(begin: 1, end: 0),
-      duration: AppMotion.of(context, AppMotion.standard),
-      curve: AppMotion.settle,
-      builder: (context, away, child) =>
-          FractionalTranslation(translation: Offset(0, away), child: child),
-      child: GestureDetector(
-        // Screen readers use the button, and need its label on its own.
-        excludeFromSemantics: true,
-        onVerticalDragEnd: (details) {
-          if (details.velocity.pixelsPerSecond.dy > 0) onClose();
-        },
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.medium),
-          decoration: BoxDecoration(
-            gradient: AppColors.cardFill,
-            border: Border.all(color: AppColors.cardOutline),
-            borderRadius: BorderRadius.circular(AppSizes.panelRadius),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpacing.medium,
-            children: [
-              _header(),
-              EdgeFade(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpacing.small,
-                  children: cards,
-                ),
-              ),
-            ],
-          ),
+    return SlidePanel(
+      title: title,
+      detail: detail,
+      closeIcon: AppIcons.check,
+      closeLabel: EditorUiConstants.done,
+      onClose: onClose,
+      child: EdgeFade(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.small,
+          children: cards,
         ),
       ),
-    );
-  }
-
-  Widget _header() {
-    return Row(
-      spacing: AppSpacing.small,
-      children: [
-        Text(title, style: AppTypography.label),
-        Expanded(
-          child: Text(
-            detail,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.time,
-          ),
-        ),
-        SquareIconButton(
-          icon: AppIcons.check,
-          label: EditorUiConstants.done,
-          onTap: onClose,
-        ),
-      ],
     );
   }
 }
