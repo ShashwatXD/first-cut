@@ -9,7 +9,9 @@ flutter pub get
 flutter run --dart-define-from-file=dev_config.json
 ```
 
-## How it works
+## How it works  
+  
+Demo - https://drive.google.com/file/d/1b1k0QB6Jv8oRylTaA7GBwJ5cmA85iKgR/view?usp=drive_link
 
 To follow one request from start to end, read [example.md](example.md).
 
@@ -78,7 +80,7 @@ lib/
 
 - **Riverpod** keeps the trim and playback logic out of the widgets.
 - **One seek at a time:** a fast drag jumps to the newest position and drops the old ones, so the preview does not lag behind.
-- **`dev_config.json`** is compiled into the app through `AppConfig`. It must never hold a secret.
+- `dev_config.json` is compiled into the app through `AppConfig`. It must never hold a secret.
 - **Bring your own key:** you add your Gemini key in Settings. It stays in the phone's secure storage and is never in the code.
 - **The video itself goes to Gemini:** it is uploaded with the Gemini Files API, once for each visit to the editor. With several videos, Gemini gets all of them, numbered. With each request it also gets the clips, the selected clip, the playhead and the last undo, with the times on the screen and in the original video. Gemini sees one frame per second and hears the audio, for about 100 tokens per second. Google deletes the file after 48 hours.
 
